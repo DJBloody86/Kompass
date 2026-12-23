@@ -1,4 +1,4 @@
-// Kompass – Mac-Fenster um die Oberfläche in web/. Keine Netzwerkzugriffe, alle Daten lokal.
+// SpediLotse – Mac-Fenster um die Oberfläche in web/. Keine Netzwerkzugriffe, alle Daten lokal.
 import AppKit
 import PDFKit
 import UniformTypeIdentifiers
@@ -9,13 +9,24 @@ import WebKit
 struct Fehler: LocalizedError { let t: String; init(_ t: String) { self.t = t }; var errorDescription: String? { t } }
 
 let fm = FileManager.default
-let programm = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "Kompass"   // „Kompass“ oder „Haushaltsbuch“
+let programm = Bundle.main.infoDictionary?["CFBundleName"] as? String ?? "SpediLotse"   // „SpediLotse“ oder „Haushaltsbuch“
 let datenOrdner = ProcessInfo.processInfo.environment["KOMPASS_DATEN"].map { URL(fileURLWithPath: $0) }
     ?? fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(programm)
 let ablage = ProcessInfo.processInfo.environment["KOMPASS_ABLAGE"].map { URL(fileURLWithPath: $0) }
-    ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("Kompass-Ablage")
+    ?? fm.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("SpediLotse-Ablage")
 let datei = datenOrdner.appendingPathComponent("daten.json")
 
+/// SpediLotse hieß bis Version 1.4 „Kompass“: vorhandene Eingaben einmalig kopieren, die alten bleiben liegen
+func uebernehmen(_ alt: URL, _ neu: URL) throws {
+    guard !fm.fileExists(atPath: neu.path), fm.fileExists(atPath: alt.appendingPathComponent("daten.json").path) else { return }
+    let zwischen = neu.appendingPathExtension("neu"); try? fm.removeItem(at: zwischen)
+    try fm.copyItem(at: alt, to: zwischen); try fm.moveItem(at: zwischen, to: neu)
+}
+/// Den alten Ablage-Ordner erst beim ersten Zugriff umbenennen (sonst fragt macOS schon beim Start nach „Dokumente“)
+func ablageVorbereiten() {
+    let alt = ablage.deletingLastPathComponent().appendingPathComponent("Kompass-Ablage")
+    if !fm.fileExists(atPath: ablage.path), fm.fileExists(atPath: alt.path) { try? fm.moveItem(at: alt, to: ablage) }
+}
 func gueltig(_ u: URL) -> String? {
     guard let d = try? Data(contentsOf: u), (try? JSONSerialization.jsonObject(with: d)) is [String: Any] else { return nil }
     return String(data: d, encoding: .utf8)
@@ -94,7 +105,7 @@ func sauber(_ s: String) -> String {
     return x.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
 }
 func ablegen(_ q: URL, name: String, art: String, jahr: String) throws -> String {
-    let o = sauber(art), j = sauber(jahr), n = sauber(name)
+    ablageVorbereiten(); let o = sauber(art), j = sauber(jahr), n = sauber(name)
     guard !o.isEmpty, !j.isEmpty, n.lowercased().hasSuffix(".pdf") else { throw Fehler("Ungültiger Name.") }
     let ziel = ablage.appendingPathComponent(o).appendingPathComponent(j)
     try fm.createDirectory(at: ziel, withIntermediateDirectories: true)
@@ -104,7 +115,7 @@ func ablegen(_ q: URL, name: String, art: String, jahr: String) throws -> String
     return "\(o)/\(j)/\(u.lastPathComponent)"
 }
 func inAblage(_ rel: String) throws -> URL {
-    let u = ablage.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath(), a = ablage.standardizedFileURL.resolvingSymlinksInPath()
+    ablageVorbereiten(); let u = ablage.appendingPathComponent(rel).standardizedFileURL.resolvingSymlinksInPath(), a = ablage.standardizedFileURL.resolvingSymlinksInPath()
     guard u.path.hasPrefix(a.path + "/"), u.pathExtension.lowercased() == "pdf" else { throw Fehler("Ungültiger Pfad.") }
     guard fm.fileExists(atPath: u.path) else { throw Fehler("Die Datei liegt nicht mehr in der Ablage.") }
     return u
@@ -258,7 +269,7 @@ func menue() -> NSMenu {
 
 func pruefe(_ ok: Bool, _ zeile: Int = #line) throws { if !ok { throw Fehler("Selbsttest, Zeile \(zeile)") } }
 
-// Selbsttest ohne Fenster: Kompass --selbsttest <pdf>  (nur mit eigenen Testordnern)
+// Selbsttest ohne Fenster: SpediLotse --selbsttest <pdf>  (nur mit eigenen Testordnern)
 if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" {
     precondition(ProcessInfo.processInfo.environment["KOMPASS_DATEN"] != nil && ProcessInfo.processInfo.environment["KOMPASS_ABLAGE"] != nil)
     do {
@@ -273,6 +284,9 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" 
         let ll: [String: Any] = ["name": "Max Muster", "kontakt": "Testallee 5  |  12345 Musterstadt  |  0123 456789", "schluss": "Musterstadt, 23.12.2026", "teile": [["titel": "Persönliche Daten", "zeilen": [["Geboren", "", "01.02.1990 in Musterstadt"], ["Staatsangehörigkeit", "", "deutsch"]]], ["titel": "Berufserfahrung", "zeilen": [["09/2019 – 05/2024", "Fachkraft für Lagerlogistik in einem sehr großen Unternehmen mit langem Namen", "Muster GmbH, Musterstadt\n– Wareneingang\n– Kommissionierung"], ["seit 06/2024", "Fahrer", ""]]]]]
         for a in ["pdf", "docx"] { try briefSchreiben(lebenslaufText(ll), a, datenOrdner.appendingPathComponent("lebenslauf." + a)) }
         try pruefe(try pdfText(datenOrdner.appendingPathComponent("lebenslauf.pdf")).contains("Kommissionierung"))
+        let u1 = datenOrdner.appendingPathComponent("umzug/Kompass"), u2 = datenOrdner.appendingPathComponent("umzug/SpediLotse"); try uebernehmen(u1, u2); try pruefe(!fm.fileExists(atPath: u2.path))
+        try fm.createDirectory(at: u1, withIntermediateDirectories: true); try "{}".write(to: u1.appendingPathComponent("daten.json"), atomically: true, encoding: .utf8); try uebernehmen(u1, u2)
+        try pruefe(gueltig(u2.appendingPathComponent("daten.json")) == "{}" && fm.fileExists(atPath: u1.path)); try "{\"a\":9}".write(to: u2.appendingPathComponent("daten.json"), atomically: true, encoding: .utf8); try uebernehmen(u1, u2); try pruefe(gueltig(u2.appendingPathComponent("daten.json")) == "{\"a\":9}")
         let c = datenOrdner.appendingPathComponent("test.csv")
         for k in [String.Encoding.utf8, .windowsCP1252, .utf16] { try "Empfänger;Betrag €".data(using: k)!.write(to: c); try pruefe(try csvText(c) == "Empfänger;Betrag €") }
         try Data([0x50, 0x4B, 0, 1, 2]).write(to: c); try pruefe((try? csvText(c)) == nil)
@@ -281,5 +295,9 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" 
     exit(0)
 }
 
+if programm == "SpediLotse", ProcessInfo.processInfo.environment["KOMPASS_DATEN"] == nil {
+    do { try uebernehmen(datenOrdner.deletingLastPathComponent().appendingPathComponent("Kompass"), datenOrdner) }
+    catch { let a = NSAlert(); a.messageText = "Deine Eingaben aus Kompass ließen sich nicht übernehmen."; a.informativeText = "Es wurde nichts verändert. Bitte öffne SpediLotse später noch einmal.\n\n" + error.localizedDescription; a.runModal(); exit(1) }
+}
 let app = NSApplication.shared, delegat = App()
 app.delegate = delegat; app.setActivationPolicy(.regular); app.mainMenu = menue(); app.run()

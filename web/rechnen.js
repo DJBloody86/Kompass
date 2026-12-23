@@ -1,4 +1,4 @@
-// Rechenteil von Kompass – ohne Oberfläche, damit er sich einzeln testen lässt.
+// Rechenteil von SpediLotse – ohne Oberfläche, damit er sich einzeln testen lässt.
 var R = (function () {
   "use strict";
   const EPS = 1e-9;

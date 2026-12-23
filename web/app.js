@@ -9,7 +9,7 @@ async function sichern() {
   if (gesperrt) return toast("Nicht gespeichert: Die Datendatei ist beschädigt.");
   try { bruecke ? await nativ("sichern", { daten: JSON.stringify(D) }) : localStorage.setItem(PROGRAMM, JSON.stringify(D)); } catch (e) { toast("Speichern hat nicht geklappt: " + (e.message || e)); }
 }
-// Zwei Programme aus einer Grundlage: Kompass und das eigenständige Haushaltsbuch
+// Zwei Programme aus einer Grundlage: SpediLotse und das eigenständige Haushaltsbuch
 const NUR_BUCH = PROGRAMM === "Haushaltsbuch";
 const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", konto: "Kontoauszug", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
 document.title = PROGRAMM;
@@ -156,9 +156,9 @@ const ANSICHT = {
   },
   doks() {
     const l = [...D.doks].sort((a, b) => a.datum < b.datum ? 1 : -1);
-    $("main").innerHTML = kopf("Dokumente", "PDFs werden gelesen, benannt und nach „Dokumente › Kompass-Ablage“ kopiert. Das Original bleibt, wo es ist.", '<button class="b p" id="neu">PDF ablegen</button>') + `<section class="card"><input id="such" type="search" placeholder="Suchen nach Absender, Art oder Inhalt" aria-label="Dokumente durchsuchen"><div id="dl"></div></section>`;
+    $("main").innerHTML = kopf("Dokumente", "PDFs werden gelesen, benannt und nach „Dokumente › SpediLotse-Ablage“ kopiert. Das Original bleibt, wo es ist.", '<button class="b p" id="neu">PDF ablegen</button>') + `<section class="card"><input id="such" type="search" placeholder="Suchen nach Absender, Art oder Inhalt" aria-label="Dokumente durchsuchen"><div id="dl"></div></section>`;
     const mal = () => { const q = $("such").value.toLowerCase().split(/\s+/).filter(Boolean), t = l.filter((x) => { const s = [x.absender, x.art, x.datum, dat(x.datum), x.notiz, x.text].join(" ").toLowerCase(); return q.every((w) => s.includes(w)); });
-      $("dl").innerHTML = t.length ? `<table>${t.map((x) => `<tr><td>${dat(x.datum)}</td><td><b>${esc(x.absender || "Unbekannt")}</b> <span class="tag">${esc(x.art)}</span>${x.betrag != null ? `<br><span class="mut">${eur(x.betrag)}</span>` : ""}${x.frist ? `<br>Frist ${dat(x.frist)} ${x.erledigt ? '<span class="ok">erledigt</span>' : wann(x.frist)}` : ""}</td><td class="r"><button class="l o" data-id="${x.id}">Öffnen</button>${x.frist ? `<button class="l e" data-id="${x.id}">${x.erledigt ? "Wieder offen" : "Erledigt"}</button>` : ""}<button class="l a" data-id="${x.id}">Bearbeiten</button></td></tr>`).join("")}</table>` : `<p class="leer">${l.length ? "Nichts gefunden." : "Noch keine Dokumente. Leg ein PDF ab, dann schlägt Kompass Name, Datum und Frist vor."}</p>`;
+      $("dl").innerHTML = t.length ? `<table>${t.map((x) => `<tr><td>${dat(x.datum)}</td><td><b>${esc(x.absender || "Unbekannt")}</b> <span class="tag">${esc(x.art)}</span>${x.betrag != null ? `<br><span class="mut">${eur(x.betrag)}</span>` : ""}${x.frist ? `<br>Frist ${dat(x.frist)} ${x.erledigt ? '<span class="ok">erledigt</span>' : wann(x.frist)}` : ""}</td><td class="r"><button class="l o" data-id="${x.id}">Öffnen</button>${x.frist ? `<button class="l e" data-id="${x.id}">${x.erledigt ? "Wieder offen" : "Erledigt"}</button>` : ""}<button class="l a" data-id="${x.id}">Bearbeiten</button></td></tr>`).join("")}</table>` : `<p class="leer">${l.length ? "Nichts gefunden." : "Noch keine Dokumente. Leg ein PDF ab, dann schlägt SpediLotse Name, Datum und Frist vor."}</p>`;
       an(".o", async (i) => { try { await nativ("oeffnen", { pfad: D.doks.find((x) => x.id === i).pfad }); } catch (e) { toast(e.message || String(e)); } }); an(".e", async (i) => { const x = D.doks.find((y) => y.id === i); x.erledigt = !x.erledigt; await sichern(); zeig(); });
       an(".a", eintrag("doks", "Dokument (die Datei bleibt erhalten)", DOKF, () => ({}))); };
     $("such").oninput = mal; mal(); $("neu").onclick = ablegen;

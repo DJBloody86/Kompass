@@ -1,8 +1,8 @@
-"""Kompass für Windows – Fenster um die Oberfläche in web/. Alle Daten bleiben auf diesem PC.
+"""SpediLotse für Windows – Fenster um die Oberfläche in web/. Alle Daten bleiben auf diesem PC.
 
 Gegenstück zu main.swift (Mac): gleiche Anfragen, gleiches Datenformat (daten.json).
-Selbsttest ohne Fenster:  Kompass.exe --selbsttest <Ergebnisdatei>
-Fenstertest:              Kompass.exe --fenstertest <Ergebnisdatei>
+Selbsttest ohne Fenster:  SpediLotse.exe --selbsttest <Ergebnisdatei>
+Fenstertest:              SpediLotse.exe --fenstertest <Ergebnisdatei>
 Beide Tests nur mit eigenen Ordnern in KOMPASS_DATEN und KOMPASS_ABLAGE.
 """
 import json
@@ -18,7 +18,7 @@ from pathlib import Path
 
 WIN = sys.platform == "win32"
 WURZEL = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
-NAME = "Kompass"
+NAME = "SpediLotse"
 
 
 class Fehler(Exception):
@@ -36,11 +36,30 @@ def dokumente():
 
 
 DATEN = Path(os.environ.get("KOMPASS_DATEN") or Path(os.environ.get("APPDATA") or Path.home() / ".config") / NAME)
-ABLAGE = Path(os.environ.get("KOMPASS_ABLAGE") or dokumente() / "Kompass-Ablage")
+ABLAGE = Path(os.environ.get("KOMPASS_ABLAGE") or dokumente() / "SpediLotse-Ablage")
 DATEI = DATEN / "daten.json"
 
 
 # ---------- Daten ----------
+def uebernehmen(alt, neu):
+    """SpediLotse hieß bis Version 1.4 „Kompass“: vorhandene Eingaben einmalig kopieren, die alten bleiben liegen."""
+    if neu.exists() or not (alt / "daten.json").exists():
+        return
+    zwischen = neu.with_name(neu.name + ".neu")
+    shutil.rmtree(zwischen, ignore_errors=True)
+    shutil.copytree(alt, zwischen)
+    zwischen.rename(neu)
+
+
+def ablage_vorbereiten():
+    alt = ABLAGE.with_name("Kompass-Ablage")
+    if not ABLAGE.exists() and alt.exists():
+        try:
+            alt.rename(ABLAGE)
+        except OSError:
+            pass
+
+
 def gueltig(p):
     try:
         text = p.read_text(encoding="utf-8")
@@ -116,6 +135,7 @@ def sauber(s):
 
 
 def ablegen(quelle, name, art, jahr):
+    ablage_vorbereiten()
     o, j, n = sauber(art), sauber(jahr), sauber(name)
     if not o or not j or not n.lower().endswith(".pdf"):
         raise Fehler("Ungültiger Name.")
@@ -129,6 +149,7 @@ def ablegen(quelle, name, art, jahr):
 
 
 def in_ablage(rel):
+    ablage_vorbereiten()
     p, a = (ABLAGE / rel).resolve(), ABLAGE.resolve()
     if a not in p.parents or p.suffix.lower() != ".pdf":
         raise Fehler("Ungültiger Pfad.")
@@ -283,7 +304,7 @@ def kalender(liste):
     import hashlib
     sauber_ = lambda s: str(s).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
     jetzt = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    aus = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Kompass//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
+    aus = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//SpediLotse//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
     for x in liste:
         tag = date.fromisoformat(x["tage"][-1])
         uid = hashlib.sha256(f"{x['titel']}|{tag}".encode()).hexdigest()[:24]       # gleiche Frist = gleicher Termin
@@ -375,7 +396,7 @@ class Bruecke:
             liste = [x for x in b.get("liste", []) if x.get("tage")]
             if not liste:
                 return "Es gibt gerade keine offenen Fristen."
-            p = self._speichern("Kompass-Fristen", "ics", "Kalenderdatei")
+            p = self._speichern("SpediLotse-Fristen", "ics", "Kalenderdatei")
             if not p:
                 return "Abgebrochen."
             p.write_text(kalender(liste), encoding="utf-8", newline="")
@@ -407,7 +428,7 @@ def schon_offen():
         return False
     import ctypes
     k, u = ctypes.WinDLL("kernel32", use_last_error=True), ctypes.windll.user32
-    schon_offen.halten = k.CreateMutexW(None, False, "Kompass-laeuft")
+    schon_offen.halten = k.CreateMutexW(None, False, "SpediLotse-laeuft")
     if ctypes.get_last_error() != 183:
         return False
     h = u.FindWindowW(None, NAME)
@@ -421,12 +442,17 @@ def fenster(test=None):
     import webview
     if schon_offen():
         return
+    if not os.environ.get("KOMPASS_DATEN"):
+        try:
+            uebernehmen(DATEN.with_name("Kompass"), DATEN)
+        except OSError as e:
+            return meldung(f"Deine Eingaben aus Kompass ließen sich nicht übernehmen. Es wurde nichts verändert. Bitte öffne SpediLotse später noch einmal.\n\n{e}")
     b = Bruecke()
     b._fenster = webview.create_window(NAME, str(WURZEL / "web" / "index.html"), js_api=b, width=1120, height=800, min_size=(760, 520), text_select=True)
 
     def start():
         if WIN and webview.renderer != "edgechromium":
-            meldung("Kompass braucht „Microsoft Edge WebView2“. Auf Windows 11 ist es schon dabei.\n\nBitte von der Microsoft-Seite installieren: Suche nach „WebView2 Runtime“. Danach Kompass neu öffnen.")
+            meldung("SpediLotse braucht „Microsoft Edge WebView2“. Auf Windows 11 ist es schon dabei.\n\nBitte von der Microsoft-Seite installieren: Suche nach „WebView2 Runtime“. Danach SpediLotse neu öffnen.")
             b._fenster.destroy()
         elif test:
             test(b)
@@ -473,6 +499,16 @@ def selbsttest():
     q = DATEN / "brief.pdf"
     r1, r2 = (ablegen(q, "2026-12-03 Test: Rechnung.pdf", "Rechnung", "2026") for _ in range(2))
     assert r1 != r2 and q.exists() and in_ablage(r1).exists() and scheitert(in_ablage, "../../daten.pdf") and scheitert(pdf_text, DATEI)
+    alt, neu = DATEN / "umzug" / "Kompass", DATEN / "umzug" / "SpediLotse"
+    uebernehmen(alt, neu)
+    assert not neu.exists()
+    alt.mkdir(parents=True)
+    (alt / "daten.json").write_text("{}")
+    uebernehmen(alt, neu)
+    assert (neu / "daten.json").read_text() == "{}" and alt.exists()
+    (neu / "daten.json").write_text('{"a":9}')
+    uebernehmen(alt, neu)
+    assert (neu / "daten.json").read_text() == '{"a":9}'
     k = kalender([{"titel": "Bewerbung, Müller; GmbH " + "ü" * 60, "text": "Frist", "tage": ["2027-01-07", "2027-01-10"]}])
     assert "DTSTART;VALUE=DATE:20270110" in k and all(len(z.encode()) <= 75 for z in k.split("\r\n"))
     return f"{r1}\n{r2}"

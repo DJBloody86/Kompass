@@ -1,5 +1,5 @@
 #!/bin/bash
-# Baut Kompass.app und Haushaltsbuch.app in build/. Aufruf: bash bauen.sh
+# Baut SpediLotse.app und Haushaltsbuch.app in build/. Aufruf: bash bauen.sh
 set -euo pipefail
 cd "$(dirname "$0")"
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc web/rechnen.js web/englisch.js web/englisch-mehr.js web/pruefung.js web/geo.js web/konto.js tests/test.js | tee /dev/stderr | grep -q " 0 Fehler"
@@ -36,9 +36,9 @@ cat > "$A/Contents/Info.plist" <<P
 <?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>CFBundleName</key><string>$1</string><key>CFBundleIdentifier</key><string>$2</string><key>CFBundleExecutable</key><string>$1</string>
 <key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$3</string><key>CFBundleVersion</key><string>1</string><key>CFBundleIconFile</key><string>symbol</string>
-<key>CFBundleDevelopmentRegion</key><string>de</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/><key>NSDocumentsFolderUsageDescription</key><string>Kompass legt deine Dokumente im Ordner „Kompass-Ablage“ ab.</string></dict></plist>
+<key>CFBundleDevelopmentRegion</key><string>de</string><key>LSMinimumSystemVersion</key><string>14.0</string><key>NSHighResolutionCapable</key><true/><key>NSDocumentsFolderUsageDescription</key><string>SpediLotse legt deine Dokumente im Ordner „SpediLotse-Ablage“ ab.</string></dict></plist>
 P
 codesign --force --sign - "$A"; codesign --verify "$A" && echo "Fertig: $A"
 }
-baue Kompass local.kompass.app 1.4.1
+baue SpediLotse local.kompass.app 1.5
 baue Haushaltsbuch local.haushaltsbuch.app 1.6

@@ -1,5 +1,5 @@
 "use strict";
-// Seite „Englisch“ in Kompass: Themen, Übungsrunden und Vorlesen. Lernstand in D.englisch (Kennung = englischer Text).
+// Seite „Englisch“ in SpediLotse: Themen, Übungsrunden und Vorlesen. Lernstand in D.englisch (Kennung = englischer Text).
 const E = (() => {
   // Feste Themen und die selbst eingetragenen Wörter
   const TH = () => D.enEigene.length ? { ...ENGLISCH, eigene: { name: "Eigene Wörter", w: D.enEigene.map((x) => x.bsp ? [x.en, x.de, x.bsp, ""] : [x.en, x.de]) } } : ENGLISCH;
