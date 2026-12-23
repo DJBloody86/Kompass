@@ -43,4 +43,12 @@ gleich("Tilgung", [["2026-06-01", "2028-10-01", "monatlich"], ["2026-12-22", "20
 gleich("Letzte Rate", [["2026-06-01", "monatlich", 29], ["2026-10-31", "monatlich", 5], ["2026-03-15", "vierteljährlich", 4], ["2026-05-05", "monatlich", 1]].map((x) => R.rateAm(...x)), ["2028-10-01", "2027-02-28", "2026-12-15", "2026-05-05"]);
 { let f = 0; for (const t of ["monatlich", "vierteljährlich", "halbjährlich", "jährlich"]) for (let n = 1; n <= 60; n++) for (const b of ["2025-01-31", "2026-02-28", "2024-02-29", "2026-08-15"]) { const x = R.tilgung(b, R.rateAm(b, t, n), t, "2026-12-22"); if (x.gesamt !== n || x.bezahlt + x.offen !== n) f++; } gleich("Anzahl hin und zurück", f, 0); }
 gleich("leer", R.erkenne("", "2026-12-22").datum, "2026-12-22");
+gleich("Englisch vergleichen", [["lorry / truck", "Truck"], ["lorry / truck", "the lorry"], ["to deliver", "deliver"], ["cost-effective", "cost effective"], ["I will put you through.", "I'll put you through"], ["CV", "cv"], ["to collect / to pick up", "pick up"], ["invoice", "voice"], ["invoice", ""], ["invoice", "the"]].map((x) => R.enPruefe(...x)), [true, true, true, true, true, true, true, false, false, false]);
+{ const alle = Object.values(ENGLISCH).flatMap((t) => t.w), en = alle.map((w) => w[0]), dt = alle.map((w) => w[1]);
+  gleich("Wortschatz eindeutig", [new Set(en).size, new Set(dt).size], [alle.length, alle.length]);
+  gleich("Wortschatz vollständig", alle.filter((w) => ![2, 4].includes(w.length) || w.some((x) => !x || x !== x.trim())), []);
+  gleich("Jedes Wort lösbar", alle.filter((w) => !w[0].split(" / ").every((s) => R.enPruefe(w[0], s))), []);
+  for (const t of Object.values(ENGLISCH)) for (const w of t.w) for (const i of [0, 1]) { const a = R.enAuswahl(w, t.w, alle, i, rnd); if (a.length !== 4 || new Set(a).size !== 4 || !a.includes(w[i])) { fehler.push("Auswahl " + w[0]); } else ok++; }
+  const st = { [en[0]]: { fach: 1, faellig: "2026-12-20" }, [en[1]]: { fach: 3, faellig: "2027-05-01" } }, ru = R.enRunde(ENGLISCH.bewerbung.w, st, "2026-12-23", 10, rnd).map((w) => w[0]);
+  gleich("Runde", [ru.length, ru[0], ru.includes(en[1])], [10, en[0], false]); }
 (typeof print === "function" ? print : console.log)(`${ok} ok, ${fehler.length} Fehler\n` + fehler.join("\n"));

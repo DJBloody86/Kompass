@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bruecke = window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur in der Mac-App."));
 const heute = () => R.iso(new Date()), dat = (s) => s ? s.split("-").reverse().join(".") : "–", eur = (c) => R.de(c / 100) + " €", id = () => crypto.randomUUID();
-const LEER = { v: 1, trainer: {}, karten: {}, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
+const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
 let D = structuredClone(LEER), seite = PROGRAMM === "Haushaltsbuch" ? "buch" : "start", gesperrt = false, tt;
 const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("an"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("an"), 3500); };
 async function sichern() {
@@ -11,7 +11,7 @@ async function sichern() {
 }
 // Zwei Programme aus einer Grundlage: Kompass und das eigenständige Haushaltsbuch
 const NUR_BUCH = PROGRAMM === "Haushaltsbuch";
-const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", start: "Fristen und Raten" } : { start: "Übersicht", trainer: "Speditions-Trainer", ladung: "Laderaum-Planer", karten: "Karteikarten", bewerbung: "Bewerbungen", doks: "Dokumente" };
+const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", start: "Fristen und Raten" } : { start: "Übersicht", trainer: "Speditions-Trainer", ladung: "Laderaum-Planer", karten: "Karteikarten", englisch: "Englisch", bewerbung: "Bewerbungen", doks: "Dokumente" };
 document.title = PROGRAMM;
 function geh(s) { seite = s; zeig(); $("main").scrollTop = 0; }
 function zeig() {
@@ -103,7 +103,8 @@ const ANSICHT = {
     $("main").innerHTML = kopf(NUR_BUCH ? "Fristen und Raten" : "Übersicht", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), bruecke ? '<button class="b" id="erin">Mac-Mitteilungen für Fristen einschalten</button>' : "") +
       `<section class="card"><h2>Nächste Fristen</h2>${f.length ? `<table>${(NUR_BUCH ? f : f.slice(0, 8)).map((x) => `<tr class="k" data-id="${x.s}"><td>${dat(x.d)}</td><td><b>${esc(x.t)}</b><br><span class="mut">${esc(x.u)}</span></td><td class="r">${wann(x.d)}</td></tr>`).join("")}</table>` : `<p class="leer">${NUR_BUCH ? "Keine Kündigungsfristen. Sie erscheinen hier, sobald du bei einem festen Posten einträgst, bis wann der Vertrag läuft." : "Keine offenen Fristen. Sie erscheinen hier, sobald du Bewerbungen oder Dokumente mit Datum anlegst."}</p>`}</section>` + (NUR_BUCH ? "" : `
       <div class="grid"><section class="card"><h2>Karteikarten</h2><p class="gross">${faellige().length}</p><p class="mut">heute dran</p><button class="b" data-g="karten">Lernen</button></section>
-      <section class="card"><h2>Speditions-Trainer</h2><p class="gross">${t[1] ? Math.round(t[0] / t[1] * 100) + " %" : "–"}</p><p class="mut">${t[1] ? `${t[0]} von ${t[1]} Aufgaben richtig` : "noch keine Aufgabe gerechnet"}</p><button class="b" data-g="trainer">Üben</button></section></div>`);
+      <section class="card"><h2>Speditions-Trainer</h2><p class="gross">${t[1] ? Math.round(t[0] / t[1] * 100) + " %" : "–"}</p><p class="mut">${t[1] ? `${t[0]} von ${t[1]} Aufgaben richtig` : "noch keine Aufgabe gerechnet"}</p><button class="b" data-g="trainer">Üben</button></section>
+      <section class="card"><h2>Englisch</h2><p class="gross">${E.gelernt()} / ${E.alle.length}</p><p class="mut">Wörter und Sätze sitzen</p><button class="b" data-g="englisch">Englisch üben</button></section></div>`);
     an("tr.k", geh); $("main").querySelectorAll("[data-g]").forEach((b) => b.onclick = () => geh(b.dataset.g));
     if ($("erin")) $("erin").onclick = async () => { try { toast(await erinnern()); } catch (e) { toast(e.message || String(e)); } };
   },
@@ -128,6 +129,7 @@ const ANSICHT = {
         r.stapelbar = r.st === "ja"; delete r.st; x ? L.posten[i] = r : L.posten.push(r); await sichern(); zeig(); }, x && (async () => { L.posten.splice(i, 1); await sichern(); zeig(); })); };
     $("neu").onclick = () => bearb(-1); an("tr.k", (i) => bearb(+i));
   },
+  englisch() { E.zeig(); },
   karten() {
     const f = faellige(), k = f[0];
     $("main").innerHTML = kopf("Karteikarten", "Incoterms 2020, Fachbegriffe und Englisch. Was du nicht weißt, kommt gleich noch einmal, was sitzt, immer seltener.", '<button class="b" id="neu">Eigene Karte</button>') +

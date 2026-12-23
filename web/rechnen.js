@@ -144,6 +144,18 @@ var R = (function () {
   const kuendigenBis = (ende, zahl_, einheit) => !ende ? "" : einheit === "Monate" ? minusMonate(ende, zahl_) : plusTage(ende, -zahl_ * (einheit === "Wochen" ? 7 : 1));
   const FAECHER = [0, 1, 3, 7, 14, 30];
   const karteWeiter = (st, gewusst, heute) => { const fach = gewusst ? Math.min(5, (st?.fach || 0) + 1) : 0; return { fach, faellig: plusTage(heute, FAECHER[fach]) }; };
+  // Englische Antwort vergleichen: Groß/klein, Satzzeichen, Artikel, "to" und amerikanische Schreibweise sind egal
+  const US = { meter: "metre", center: "centre", program: "programme", check: "cheque", organizing: "organising", apologize: "apologise", inquiry: "enquiry", im: "i am", ill: "i will", didnt: "did not" };
+  const enForm = (s) => String(s ?? "").toLowerCase().replace(/[’'`´]/g, "").replace(/[^a-z0-9]+/g, " ").trim().split(" ").map((w) => US[w] || w).join(" ").replace(/^(to|the|an|a) (?=.)/, "");
+  const enPruefe = (soll, eingabe) => { const x = enForm(eingabe); return !!x && (soll.split(" / ").some((s) => enForm(s) === x) || enForm(soll) === x); };
+  const enSatz = (en) => !en.includes(" / ") && en.split(" ").length >= 5;
+  function mische(a, rnd = Math.random) { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  // Übungsrunde: zuerst fällige Wiederholungen, dann Neues, zuletzt der Rest
+  function enRunde(liste, stand, heute, n = 10, rnd = Math.random) {
+    const rang = (w) => { const s = stand[w[0]]; return !s ? 1 : s.faellig <= heute ? 0 : 2; };
+    return mische(liste, rnd).sort((a, b) => rang(a) - rang(b)).slice(0, n);
+  }
+  const enAuswahl = (w, thema, alle, i, rnd = Math.random) => { const da = new Set([w[i]]); for (const x of [...mische(thema, rnd), ...mische(alle, rnd)]) if (da.size < 4) da.add(x[i]); return mische([...da], rnd); };
   const proMonat = (cent, takt) => Math.round(cent / ({ monatlich: 1, vierteljährlich: 3, halbjährlich: 6, jährlich: 12 }[takt] || 1));
 
   // ---------- Dokumente erkennen ----------
@@ -214,5 +226,5 @@ var R = (function () {
   }
 
   return { rateAm, tilgung, raten, dauer, lang, anschreiben, rund, de, kurz, zahl, lademeter, frachtLkw, frachtLuft, frachtSee, pausen, uhr, uhrMin, TYPEN, aufgabe, pruefe, FAHRZEUGE, planen,
-    iso, tag, plusTage, tageBis, kuendigenBis, karteWeiter, proMonat, erkenne, dateiname };
+    iso, tag, plusTage, tageBis, kuendigenBis, karteWeiter, enForm, enPruefe, enSatz, enRunde, enAuswahl, mische, proMonat, erkenne, dateiname };
 })();
