@@ -1,0 +1,47 @@
+name: Kompass für Windows bauen
+on:
+  push:
+    branches: [main, windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      KOMPASS_DATEN: ${{ github.workspace }}\test\daten
+      KOMPASS_ABLAGE: ${{ github.workspace }}\test\ablage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bauen
+        shell: bash
+        run: |
+          pip install -q pywebview==6.2.1 pypdf==7.4.2 python-docx==1.2.0 fpdf2==2.9.0 pillow pyinstaller
+          cp -r web web-windows && cp windows/programm.js web-windows/programm.js && mkdir -p paket && mv web-windows paket/web
+          pyinstaller --noconfirm --clean --onefile --windowed --name Kompass --icon windows/kompass.ico \
+            --add-data "paket/web;web" --collect-all webview --collect-data docx windows/kompass_windows.py
+          mkdir -p test
+      - name: Fertiges Programm testen
+        shell: pwsh
+        run: |
+          $ok = $true
+          foreach ($t in "selbsttest", "fenstertest") {
+            Remove-Item -Recurse -Force $env:KOMPASS_DATEN, $env:KOMPASS_ABLAGE -ErrorAction SilentlyContinue
+            $p = Start-Process dist\Kompass.exe -ArgumentList "--$t", "test\$t.txt" -PassThru
+            if (-not $p.WaitForExit(120000)) { $p.Kill(); Write-Host "$t hängt"; $ok = $false }
+            Write-Host "== $t (Code $($p.ExitCode))"; Get-Content -Encoding utf8 "test\$t.txt"
+            if (-not (Test-Path "test\$t.txt") -or (Get-Content "test\$t.txt" -First 1) -ne "ok") { $ok = $false }
+          }
+          if (-not $ok) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Kompass-Windows
+          path: |
+            dist/Kompass.exe
+            test/*.txt
+            test/*.png

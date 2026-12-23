@@ -1,1 +1,6 @@
 build/
+dist/
+paket/
+test/
+*.spec
+__pycache__/

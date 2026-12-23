@@ -1,6 +1,6 @@
 "use strict";
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const bruecke = window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur in der Mac-App."));
+const PC = window.WINDOWS === true, bruecke = window.KOMPASS_BRUECKE || window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur im fertigen Programm."));
 const heute = () => R.iso(new Date()), dat = (s) => s ? s.split("-").reverse().join(".") : "–", eur = (c) => R.de(c / 100) + " €", id = () => crypto.randomUUID();
 const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
 let D = structuredClone(LEER), seite = PROGRAMM === "Haushaltsbuch" ? "buch" : "start", gesperrt = false, tt;
@@ -18,7 +18,7 @@ function zeig() {
   const f = faellige().length;
   // Ältere Einträge ohne Angabe: Ausgabe mit Enddatum, aber ohne Kündigungsfrist = Ratenzahlung
   if (NUR_BUCH) D.vertraege.forEach((x) => { x.rate ??= x.art === "Ausgabe" && x.ende && !x.frist ? "Ja" : "Nein"; });
-  $("nav").innerHTML = `<b>${PROGRAMM}</b>` + Object.entries(SEITEN).map(([k, n]) => `<button data-s="${k}"${k === seite ? ' aria-current="page"' : ""}><span>${n}</span>${k === "karten" && f ? `<span>${f}</span>` : ""}</button>`).join("") + "<small>Alles bleibt auf diesem Mac.</small>";
+  $("nav").innerHTML = `<b>${PROGRAMM}</b>` + Object.entries(SEITEN).map(([k, n]) => `<button data-s="${k}"${k === seite ? ' aria-current="page"' : ""}><span>${n}</span>${k === "karten" && f ? `<span>${f}</span>` : ""}</button>`).join("") + `<small>Alles bleibt auf diesem ${PC ? "PC" : "Mac"}.</small>`;
   $("nav").querySelectorAll("button").forEach((b) => b.onclick = () => geh(b.dataset.s));
   ANSICHT[seite]();
 }
@@ -100,7 +100,7 @@ const wann = (d) => { const n = R.tageBis(d, heute()); return n < 0 ? `<span cla
 const ANSICHT = {
   start() {
     const f = fristen(), t = Object.values(D.trainer).reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]);
-    $("main").innerHTML = kopf(NUR_BUCH ? "Fristen und Raten" : "Übersicht", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), bruecke ? '<button class="b" id="erin">Mac-Mitteilungen für Fristen einschalten</button>' : "") +
+    $("main").innerHTML = kopf(NUR_BUCH ? "Fristen und Raten" : "Übersicht", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), bruecke ? `<button class="b" id="erin">${PC ? "Fristen in den Kalender übernehmen" : "Mac-Mitteilungen für Fristen einschalten"}</button>` : "") +
       `<section class="card"><h2>Nächste Fristen</h2>${f.length ? `<table>${(NUR_BUCH ? f : f.slice(0, 8)).map((x) => `<tr class="k" data-id="${x.s}"><td>${dat(x.d)}</td><td><b>${esc(x.t)}</b><br><span class="mut">${esc(x.u)}</span></td><td class="r">${wann(x.d)}</td></tr>`).join("")}</table>` : `<p class="leer">${NUR_BUCH ? "Keine Kündigungsfristen. Sie erscheinen hier, sobald du bei einem festen Posten einträgst, bis wann der Vertrag läuft." : "Keine offenen Fristen. Sie erscheinen hier, sobald du Bewerbungen oder Dokumente mit Datum anlegst."}</p>`}</section>` + (NUR_BUCH ? "" : serienKarte() + `
       <div class="grid"><section class="card"><h2>Karteikarten</h2><p class="gross">${faellige().length}</p><p class="mut">heute dran</p><button class="b" data-g="karten">Lernen</button></section>
       <section class="card"><h2>Speditions-Trainer</h2><p class="gross">${t[1] ? Math.round(t[0] / t[1] * 100) + " %" : "–"}</p><p class="mut">${t[1] ? `${t[0]} von ${t[1]} Aufgaben richtig` : "noch keine Aufgabe gerechnet"}</p><button class="b" data-g="trainer">Üben</button></section>
