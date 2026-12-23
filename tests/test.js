@@ -59,6 +59,8 @@ gleich("Englisch vergleichen", [["lorry / truck", "Truck"], ["lorry / truck", "t
 gleich("Note", [100, 92, 91.9, 81, 67, 50, 49.9, 29].map(R.note), [1, 1, 2, 2, 3, 4, 5, 6]);
 gleich("Serie", [{}, { "2026-12-22": { ok: true }, "2026-12-21": { ok: true } }, { "2026-12-23": { ok: true }, "2026-12-22": { ok: true }, "2026-12-20": { ok: true } }, { "2026-12-21": { ok: true } }].map((t) => R.serie(t, "2026-12-23")), [0, 2, 2, 0]);
 gleich("Monat/Jahr", ["9/2019", "09.2019", "2019-09", "2019", "13/2019", "abc", ""].map(R.monatJahr), ["09/2019", "09/2019", "09/2019", "2019", null, null, null]);
+{ const b = (p) => R.anschreiben({ beruf: "Kauffrau X", ...p }, { firma: "Muster" }).text;
+  gleich("Bildungsträger", [b({}).includes("Kauffrau X bei der WBS TRAINING. Dazu"), b({ schule: "dem Bildungswerk" }).includes("X bei dem Bildungswerk. Dazu"), b({ schule: "" }).includes("Kauffrau X. Dazu")], [true, true, true]); }
 { const l = R.lebenslauf({ name: "Max Muster", strasse: "Testallee 5", ort: "12345 Musterstadt" }, { geb: "1990-02-01", sprachen: "Deutsch\nEnglisch" }, [{ art: "Berufserfahrung", was: "Alt", von: "2001", bis: "2005" }, { art: "Berufserfahrung", was: "Neu", wo: "X GmbH", von: "06/2010", bis: "", details: "- Lager\nBüro" }, { art: "Schule", was: "Abschluss", von: "1996", bis: "2001" }], "2026-12-23");
   gleich("Lebenslauf", [l.teile.map((t) => t.titel), l.teile[1].zeilen, l.schluss], [["Persönliche Daten", "Berufserfahrung", "Schule", "Kenntnisse"], [["seit 06/2010", "Neu", "X GmbH\n– Lager\n– Büro"], ["2001 – 2005", "Alt", ""]], "Musterstadt, 23.12.2026"]); }
 (typeof print === "function" ? print : console.log)(`${ok} ok, ${fehler.length} Fehler\n` + fehler.join("\n"));

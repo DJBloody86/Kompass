@@ -257,19 +257,20 @@ var R = (function () {
   // ---------- Anschreiben ----------
   const lang = (s) => { const [j, m, t] = s.split("-").map(Number); return `${t}. ${MON[m - 1][0].toUpperCase() + MON[m - 1].slice(1)} ${j}`; };
   const satz = (s) => { s = String(s || "").trim(); return s && !/[.!?]$/.test(s) ? s + "." : s; };
+  const SCHULE = "der WBS TRAINING";   // Vorgabe, in „Meine Daten“ änderbar
   // Nur Angaben aus dem Profil; leere Felder fallen weg, es wird nichts dazuerfunden.
   function anschreiben(p, b) {
     const nach = (b.person || "").trim().replace(/^(Frau|Herrn?)\s+/i, ""), form = b.anrede === "Frau" || b.anrede === "Herr" ? b.anrede : "";
     const anrede = nach && form ? `${form === "Frau" ? "Sehr geehrte Frau" : "Sehr geehrter Herr"} ${nach.split(/\s+/).pop()},` : nach ? `Guten Tag ${nach},` : "Sehr geehrte Damen und Herren,";
     const zeit = p.von && p.bis ? `vom ${lang(p.von)} bis zum ${lang(p.bis)}` : "";
     return { betreff: "Bewerbung um einen Praktikumsplatz" + (zeit ? " " + zeit : ""), text: [anrede,
-      `ich mache gerade eine Umschulung ${/^Kaufmann\/-frau/.test(p.beruf) ? "zum/zur" : /^Kauffrau/.test(p.beruf) ? "zur" : "zum"} ${p.beruf} bei der WBS TRAINING. Dazu gehört ein längeres Praktikum im Betrieb, und dafür bewerbe ich mich bei ${b.firma}.`,
+      `ich mache gerade eine Umschulung ${/^Kaufmann\/-frau/.test(p.beruf) ? "zum/zur" : /^Kauffrau/.test(p.beruf) ? "zur" : "zum"} ${p.beruf}${(p.schule ?? SCHULE) ? " bei " + (p.schule ?? SCHULE) : ""}. Dazu gehört ein längeres Praktikum im Betrieb, und dafür bewerbe ich mich bei ${b.firma}.`,
       satz(b.grund), satz(p.vorher),
       "Bis zum Praktikum habe ich im Unterricht unter anderem Güterkraftverkehr, Sammelgut, Luftfracht, Lager und Zoll durchgenommen. Im Betrieb möchte ich mitarbeiten und lernen, wie das im Alltag läuft: wie ein Auftrag hereinkommt, wie eine Tour geplant wird und was man tut, wenn etwas nicht nach Plan geht.",
       satz(p.staerke),
       (zeit ? `Das Praktikum geht ${zeit}. ` : "") + "Wenn das für Sie passt, freue ich mich über ein Gespräch. Rufen Sie mich gern an oder schreiben Sie mir."].filter(Boolean).join("\n\n") };
   }
 
-  return { rateAm, tilgung, raten, dauer, lang, anschreiben, rund, de, kurz, zahl, lademeter, frachtLkw, frachtLuft, frachtSee, pausen, uhr, uhrMin, TYPEN, aufgabe, pruefe, FAHRZEUGE, planen,
+  return { rateAm, tilgung, raten, dauer, lang, SCHULE, anschreiben, rund, de, kurz, zahl, lademeter, frachtLkw, frachtLuft, frachtSee, pausen, uhr, uhrMin, TYPEN, aufgabe, pruefe, FAHRZEUGE, planen,
     iso, tag, plusTage, tageBis, kuendigenBis, karteWeiter, enForm, enPruefe, enSatz, enRunde, enAuswahl, mische, note, serie, STATIONEN, monatJahr, mjWert, zeitraum, stationen, lebenslauf, proMonat, erkenne, dateiname };
 })();

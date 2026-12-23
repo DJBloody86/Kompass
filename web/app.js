@@ -175,9 +175,9 @@ const ANSICHT = {
 
 // ---------- Anschreiben ----------
 const ANREDE = ["", "Frau", "Herr"], BERUF = ["Kaufmann für Spedition und Logistikdienstleistung (IHK)", "Kauffrau für Spedition und Logistikdienstleistung (IHK)", "Kaufmann/-frau für Spedition und Logistikdienstleistung (IHK)"];
-const profil = (danach) => formular("Meine Daten", [["name", "Vor- und Nachname *", "text"], ["strasse", "Straße und Nummer *", "text"], ["ort", "PLZ und Ort *", "text"], ["tel", "Telefon", "text"], ["mail", "E-Mail", "text"], ["beruf", "Umschulung als", "wahl", BERUF], ["von", "Praktikum von", "datum"], ["bis", "Praktikum bis", "datum"],
+const profil = (danach) => formular("Meine Daten", [["name", "Vor- und Nachname *", "text"], ["strasse", "Straße und Nummer *", "text"], ["ort", "PLZ und Ort *", "text"], ["tel", "Telefon", "text"], ["mail", "E-Mail", "text"], ["beruf", "Umschulung als", "wahl", BERUF], ["schule", "Umschulung bei (z. B. der WBS TRAINING)", "text"], ["von", "Praktikum von", "datum"], ["bis", "Praktikum bis", "datum"],
   ["vorher", "Was hast du vorher gemacht? (1–2 eigene Sätze, landen so im Brief)", "lang"], ["staerke", "Was kannst du gut? (1–2 eigene Sätze)", "lang"]],
-  D.profil || { beruf: BERUF[0], von: "2028-03-13", bis: "2028-10-13" }, async (r) => { if (r.von && r.bis && r.von > r.bis) return "Das Praktikum endet vor dem Beginn."; if (!r.tel && !r.mail) return "Bitte Telefon oder E-Mail angeben, sonst kann dich niemand erreichen."; D.profil = r; await sichern(); toast("Deine Daten sind gespeichert."); if (danach) setTimeout(danach, 0); });
+  { beruf: BERUF[2], schule: R.SCHULE, ...D.profil }, async (r) => { if (r.von && r.bis && r.von > r.bis) return "Das Praktikum endet vor dem Beginn."; if (!r.tel && !r.mail) return "Bitte Telefon oder E-Mail angeben, sonst kann dich niemand erreichen."; D.profil = r; await sichern(); toast("Deine Daten sind gespeichert."); if (danach) setTimeout(danach, 0); });
 function brief(b) {
   if (!D.profil) return profil(() => brief(b));
   const d = $("dlg"), p = D.profil, neu = () => R.anschreiben(p, b); let v = b.brief || neu();
