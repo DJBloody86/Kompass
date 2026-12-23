@@ -205,7 +205,8 @@ def lebenslauf_docx(b, ziel):
             p.paragraph_format.tab_stops.add_tab_stop(Pt(128))
             p.paragraph_format.keep_with_next = bool(rest)
             for i, x in enumerate(rest):
-                docx_absatz(d, x, 10.5, nach=7 if i == len(rest) - 1 else 0).paragraph_format.left_indent = Pt(128)
+                q = docx_absatz(d, x, 10.5, nach=7 if i == len(rest) - 1 else 0).paragraph_format
+                q.left_indent, q.keep_with_next = Pt(128), i < len(rest) - 1
     docx_absatz(d, b.get("schluss", ""), 10.5, vor=22)
     d.save(str(ziel))
 
@@ -256,7 +257,7 @@ def lebenslauf_pdf(b, ziel):
         pdf_absatz(p, t["titel"], 12.5, True, vor=13, nach=5, farbe=GRUEN)
         for z in t["zeilen"]:
             zeit, erste, fett, rest = zeilen_teilen(z)
-            if p.will_page_break(34):
+            if p.will_page_break(min(15 * (1 + len(rest)), 400)):       # eine Station nicht auf zwei Seiten verteilen
                 p.add_page()
             y = p.get_y()
             pdf_absatz(p, zeit, 10.5)
@@ -325,7 +326,7 @@ class Bruecke:
 
     def _speichern(self, name, art, beschreibung):
         import webview
-        r = self._fenster.create_file_dialog(webview.FileDialog.SAVE, save_filename=f"{sauber(name)}.{art}", file_types=(f"{beschreibung} (*.{art})",))
+        r = self._fenster.create_file_dialog(webview.FileDialog.SAVE, directory=str(dokumente()), save_filename=f"{sauber(name)}.{art}", file_types=(f"{beschreibung} (*.{art})",))
         if not r:
             return None
         p = Path(r if isinstance(r, str) else r[0])
@@ -345,7 +346,7 @@ class Bruecke:
             return True
         if a == "pdfWaehlen":
             import webview
-            r = self._fenster.create_file_dialog(webview.FileDialog.OPEN, file_types=("PDF-Dateien (*.pdf)",))
+            r = self._fenster.create_file_dialog(webview.FileDialog.OPEN, directory=str(dokumente()), file_types=("PDF Dateien (*.pdf)",))
             if not r:
                 return None
             self._gewaehlt.add(r[0])
@@ -362,7 +363,7 @@ class Bruecke:
             return True
         if a in ("brief", "lebenslauf"):
             art = "docx" if b.get("art") == "docx" else "pdf"
-            p = self._speichern(b["datei"], art, "Word-Dokument" if art == "docx" else "PDF-Datei")
+            p = self._speichern(b["datei"], art, "Word Dokument" if art == "docx" else "PDF Datei")   # Bindestriche nimmt pywebview hier nicht an
             if not p:
                 return False
             try:
@@ -477,6 +478,32 @@ def selbsttest():
     return f"{r1}\n{r2}"
 
 
+def dialog_bestaetigen(datei=None):
+    """Test: wartet auf das echte Windows-Dateifenster, trägt die Datei ein und bestätigt es."""
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.WinDLL("user32")
+    u.FindWindowExW.restype = u.GetDlgItem.restype = wintypes.HWND
+    u.FindWindowExW.argtypes = [wintypes.HWND, wintypes.HWND, wintypes.LPCWSTR, wintypes.LPCWSTR]
+    u.GetDlgItem.argtypes = [wintypes.HWND, ctypes.c_int]
+    u.SendMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPCWSTR]
+    u.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    for _ in range(60):
+        h = None
+        while h := u.FindWindowExW(None, h, "#32770", None):
+            pid = wintypes.DWORD()
+            u.GetWindowThreadProcessId(wintypes.HWND(h), ctypes.byref(pid))
+            if pid.value == os.getpid() and u.IsWindowVisible(wintypes.HWND(h)):
+                time.sleep(1.5)
+                if datei:
+                    u.SendMessageW(u.GetDlgItem(h, 0x47C), 0x000C, 0, str(datei))
+                    time.sleep(0.5)
+                u.PostMessageW(h, 0x0111, 1, 0)
+                return
+        time.sleep(0.25)
+    raise AssertionError("Das Dateifenster ging nicht auf.")
+
+
 def fenstertest(ziel):
     """Öffnet das echte Fenster, geht alle Seiten durch, speichert und macht Bilder."""
     code = [1]
@@ -507,6 +534,28 @@ def fenstertest(ziel):
             js("nativ('laden').then(t=>{window.GELADEN=t});nativ('oeffnen',{pfad:'../x.pdf'}).catch(e=>{window.ABGELEHNT=e.message});nativ('kopieren',{text:'Grüße aus Köln'}).then(()=>{window.KOPIERT=1});1")
             time.sleep(1.5)
             assert "Grüße ✓" in js("window.GELADEN") and js("window.ABGELEHNT") == "Ungültiger Pfad." and js("window.KOPIERT") == 1
+            if WIN:                              # echte Dateifenster: zweimal speichern, einmal öffnen
+                frage = "nativ('%s',%s).then(x=>{window.ANTWORT=JSON.stringify(x)}).catch(e=>{window.ANTWORT='FEHLER '+e.message});1"
+
+                def antwort():
+                    for _ in range(40):
+                        if a := js("window.ANTWORT||''"):
+                            js("window.ANTWORT='';1")
+                            return a
+                        time.sleep(0.25)
+                    raise AssertionError("Keine Antwort nach dem Dateifenster.")
+                for art in ("docx", "pdf"):
+                    js(frage % ("brief", json.dumps({"art": art, "datei": "Anschreiben Test", "von": "A", "an": "B", "datum": "C", "betreff": "D", "text": "Grüße"})))
+                    dialog_bestaetigen()
+                    a = antwort()
+                    assert a == "true" and (dokumente() / f"Anschreiben Test.{art}").exists(), a
+                js(frage % ("pdfWaehlen", "{}"))
+                dialog_bestaetigen(dokumente() / "Anschreiben Test.pdf")
+                a = antwort()
+                assert "Anschreiben Test.pdf" in a, a
+                js(frage % ("pdfText", '{"pfad":%s}' % a))
+                assert "Grüße" in antwort()
+                bilder.append("Dateifenster ok")
             fehler = js("JSON.stringify(FEHLER)")
             assert fehler == "[]", fehler
             return f"{len(seiten)} Seiten, Bilder: {bilder}, Stimmen: " + js("speechSynthesis.getVoices().map(v=>v.name+' '+v.lang).join('; ')")

@@ -1,6 +1,6 @@
 # Kompass
 
-Ein Mac-Programm für die Umschulung in Spedition und Logistik. Alles läuft auf deinem eigenen Mac: ohne Internet, ohne Konto, ohne Werbung.
+Ein Programm für Mac und Windows für die Umschulung in Spedition und Logistik. Alles läuft auf deinem eigenen Computer: ohne Internet, ohne Konto, ohne Werbung.
 
 ## Was drin ist
 
@@ -13,7 +13,17 @@ Ein Mac-Programm für die Umschulung in Spedition und Logistik. Alles läuft auf
 
 Gesetze können sich ändern. Im Zweifel gilt, was du im Unterricht lernst.
 
-## Installieren
+## Installieren auf Windows
+
+Du brauchst Windows 10 oder 11.
+
+1. Rechts unter **Releases** die Datei `Kompass.exe` laden, zum Beispiel auf den Desktop, und doppelklicken. Eine Installation ist nicht nötig.
+2. Beim ersten Mal kann Windows warnen („Der Computer wurde durch Windows geschützt“), weil das Programm nicht signiert ist. Wenn du der Person vertraust, von der du es hast: **Weitere Informationen → Trotzdem ausführen**.
+3. Unter **Bewerbungen → Meine Daten** deine eigenen Angaben eintragen.
+
+Zwei Dinge sind anders als auf dem Mac: Fristen übernimmst du als Kalenderdatei in Outlook oder deinen Kalender, und bei eingescannten PDFs trägst du die Angaben selbst ein, weil dort keine Texterkennung läuft.
+
+## Installieren auf dem Mac
 
 Du brauchst einen Mac mit macOS 14 oder neuer (Apple-Chip oder Intel).
 
@@ -24,14 +34,16 @@ Du brauchst einen Mac mit macOS 14 oder neuer (Apple-Chip oder Intel).
 
 ## Wo deine Daten liegen
 
-- Eingaben: `~/Library/Application Support/Kompass`
+- Eingaben: auf dem Mac `~/Library/Application Support/Kompass`, auf Windows `%APPDATA%\Kompass`
 - Abgelegte Dokumente: `Dokumente/Kompass-Ablage`
 
 Nichts davon steht in diesem Projekt oder wird verschickt.
 
 ## Selbst bauen
 
-Einmal `xcode-select --install` ausführen, danach im Projektordner:
+Die Windows-Fassung baut und prüft GitHub automatisch (`.github/workflows/windows.yml`).
+
+Auf dem Mac einmal `xcode-select --install` ausführen, danach im Projektordner:
 
 ```bash
 bash bauen.sh
