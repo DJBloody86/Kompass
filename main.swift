@@ -1,5 +1,6 @@
-// SpediLotse – Mac-Fenster um die Oberfläche in web/. Keine Netzwerkzugriffe, alle Daten lokal.
+// SpediLotse – Mac-Fenster um die Oberfläche in web/. Alle Daten lokal; ins Netz geht nur die Suche nach Updates (abschaltbar).
 import AppKit
+import CryptoKit
 import PDFKit
 import UniformTypeIdentifiers
 import UserNotifications
@@ -121,6 +122,46 @@ func inAblage(_ rel: String) throws -> URL {
     return u
 }
 
+// ---------- Updates ----------
+let dieseVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+let updateQuelle = ProcessInfo.processInfo.environment["KOMPASS_UPDATE"] ?? "https://github.com/DJBloody86/SpediLotse/releases/latest/download"   // Umgebung nur für Tests
+func neuer(_ a: String, als b: String) -> Bool { a.compare(b, options: .numeric) == .orderedDescending }
+func hole(_ name: String) async throws -> Data {
+    guard let u = URL(string: updateQuelle + "/" + name) else { throw Fehler("Ungültige Adresse.") }
+    var r = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 60); r.setValue("SpediLotse", forHTTPHeaderField: "User-Agent")
+    guard let (d, a) = try? await URLSession.shared.data(for: r) else { throw Fehler("Keine Verbindung zur Download-Seite.") }
+    if let h = a as? HTTPURLResponse, h.statusCode != 200 { throw Fehler("Die Download-Seite antwortet gerade nicht. Bitte später noch einmal versuchen.") }
+    return d
+}
+/// Angaben zur neuesten Version, nil wenn diese hier aktuell ist
+func updateSuchen() async throws -> [String: String]? {
+    let d = try await hole("version.json")
+    guard let j = (try? JSONSerialization.jsonObject(with: d)) as? [String: String], let v = j["version"], v.range(of: #"^\d+(\.\d+){1,3}$"#, options: .regularExpression) != nil else { throw Fehler("Die Angaben zur neuen Version sind nicht lesbar.") }
+    return neuer(v, als: dieseVersion) ? j : nil
+}
+func starte(_ prog: String, _ args: [String]) throws {
+    let p = Process(); p.executableURL = URL(fileURLWithPath: prog); p.arguments = args; p.standardOutput = FileHandle.nullDevice; p.standardError = FileHandle.nullDevice
+    try p.run(); p.waitUntilExit(); guard p.terminationStatus == 0 else { throw Fehler("Das Update ließ sich nicht auspacken.") }
+}
+/// Lädt die neue Version, prüft sie und legt sie neben das Programm. Getauscht wird erst nach dem Beenden.
+func updateEinspielen() async throws {
+    guard let j = try await updateSuchen(), let v = j["version"] else { throw Fehler("Du hast schon die neueste Version.") }
+    let app = Bundle.main.bundleURL
+    guard app.pathExtension == "app", !app.path.contains("/AppTranslocation/"), fm.isWritableFile(atPath: app.deletingLastPathComponent().path) else { throw Fehler("Bitte zieh SpediLotse zuerst in den Ordner „Programme“ und öffne es dort.") }
+    let d = try await hole("SpediLotse.zip")
+    guard SHA256.hash(data: d).map({ String(format: "%02x", $0) }).joined() == j["mac"] else { throw Fehler("Das Update ist nicht vollständig angekommen. Bitte noch einmal versuchen.") }
+    let t = fm.temporaryDirectory.appendingPathComponent("spedilotse-" + UUID().uuidString); defer { try? fm.removeItem(at: t) }
+    try fm.createDirectory(at: t, withIntermediateDirectories: true); try d.write(to: t.appendingPathComponent("u.zip"))
+    try starte("/usr/bin/ditto", ["-x", "-k", t.appendingPathComponent("u.zip").path, t.path])
+    let quelle = t.appendingPathComponent("SpediLotse.app"), b = Bundle(url: quelle)
+    guard b?.bundleIdentifier == Bundle.main.bundleIdentifier, b?.infoDictionary?["CFBundleShortVersionString"] as? String == v else { throw Fehler("Das Update passt nicht zu diesem Programm.") }
+    try starte("/usr/bin/codesign", ["--verify", "--deep", quelle.path])
+    let neu = app.deletingLastPathComponent().appendingPathComponent(".SpediLotse.neu.app"); try? fm.removeItem(at: neu); try starte("/usr/bin/ditto", [quelle.path, neu.path])
+    let s = Process(); s.executableURL = URL(fileURLWithPath: "/bin/sh")   // wartet auf das Ende, tauscht, öffnet; klappt der Tausch nicht, bleibt die alte Version
+    s.arguments = ["-c", #"while kill -0 "$0" 2>/dev/null; do sleep 0.3; done; rm -rf "$1.alt"; if mv "$1" "$1.alt"; then if mv "$2" "$1"; then rm -rf "$1.alt"; else mv "$1.alt" "$1"; fi; fi; [ -n "$KOMPASS_UPDATE" ] || open "$1""#, String(getpid()), app.path, neu.path]
+    s.standardOutput = FileHandle.nullDevice; s.standardError = FileHandle.nullDevice; try s.run()
+}
+
 /// Geschäftsbrief: Absender, Empfänger, Datum, Betreff, Text (A4)
 func briefText(_ t: (String) -> String) -> NSAttributedString {
     let aus = NSMutableAttributedString(), f = NSFont(name: "Helvetica", size: 11) ?? .systemFont(ofSize: 11), fett = NSFont(name: "Helvetica-Bold", size: 11) ?? .boldSystemFont(ofSize: 11)
@@ -231,6 +272,10 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
                     guard r == .OK, let u = p.url else { return antwort(false, nil) }
                     do { try briefSchreiben(s, art, u); antwort(true, nil) } catch { antwort(nil, error.localizedDescription) }
                 }
+            case "info": antwort(["version": dieseVersion], nil)
+            case "datenOrdner": try fm.createDirectory(at: datenOrdner, withIntermediateDirectories: true); NSWorkspace.shared.open(datenOrdner); antwort(true, nil)
+            case "updatePruefen": Task { @MainActor in do { antwort(try await updateSuchen() ?? NSNull(), nil) } catch { antwort(nil, error.localizedDescription) } }
+            case "updateLaden": Task { @MainActor in do { try await updateEinspielen(); antwort(true, nil); try? await Task.sleep(for: .milliseconds(400)); NSApp.terminate(nil) } catch { antwort(nil, error.localizedDescription) } }
             case "erinnern": erinnern(b["liste"] as? [[String: Any]] ?? [], antwort)
             default: throw Fehler("Unbekannte Anfrage.")
             }
@@ -290,11 +335,17 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" 
         let c = datenOrdner.appendingPathComponent("test.csv")
         for k in [String.Encoding.utf8, .windowsCP1252, .utf16] { try "Empfänger;Betrag €".data(using: k)!.write(to: c); try pruefe(try csvText(c) == "Empfänger;Betrag €") }
         try Data([0x50, 0x4B, 0, 1, 2]).write(to: c); try pruefe((try? csvText(c)) == nil)
+        try pruefe(neuer("1.10", als: "1.9") && neuer("2.0", als: "1.9.9") && !neuer("1.7", als: "1.7") && !neuer("1.6", als: "1.7"))
         print("Selbsttest ok\n" + (try pdfText(q)))
     } catch { print("Fehler:", error.localizedDescription); exit(1) }
     exit(0)
 }
 
+// Test ohne Fenster: spielt das Update aus KOMPASS_UPDATE ein
+if CommandLine.arguments == [CommandLine.arguments[0], "--updatetest"], ProcessInfo.processInfo.environment["KOMPASS_UPDATE"] != nil {
+    Task { do { try await updateEinspielen(); print("Update bereit"); exit(0) } catch { print("Fehler:", error.localizedDescription); exit(1) } }
+    RunLoop.main.run()
+}
 if programm == "SpediLotse", ProcessInfo.processInfo.environment["KOMPASS_DATEN"] == nil {
     do { try uebernehmen(datenOrdner.deletingLastPathComponent().appendingPathComponent("Kompass"), datenOrdner) }
     catch { let a = NSAlert(); a.messageText = "Deine Eingaben aus Kompass ließen sich nicht übernehmen."; a.informativeText = "Es wurde nichts verändert. Bitte öffne SpediLotse später noch einmal.\n\n" + error.localizedDescription; a.runModal(); exit(1) }

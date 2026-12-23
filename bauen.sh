@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 /System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc web/rechnen.js web/englisch.js web/englisch-mehr.js web/pruefung.js web/geo.js web/konto.js web/excel.js web/excel-aufgaben.js tests/test.js | tee /dev/stderr | grep -q " 0 Fehler"
-mkdir -p build
+mkdir -p build; rm -f build/programm*
 for a in arm64 x86_64; do swiftc -O -swift-version 5 -target "$a-apple-macosx14.0" main.swift -o "build/programm-$a" & done; wait   # Apple-Chip und Intel
 lipo -create build/programm-arm64 build/programm-x86_64 -output build/programm
 baue() {   # Name, Kennung, Version
@@ -40,5 +40,5 @@ cat > "$A/Contents/Info.plist" <<P
 P
 codesign --force --sign - "$A"; codesign --verify "$A" && echo "Fertig: $A"
 }
-baue SpediLotse local.kompass.app 1.6
+baue SpediLotse local.kompass.app "$(cat VERSION)"
 baue Haushaltsbuch local.haushaltsbuch.app 1.6

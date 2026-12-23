@@ -21,6 +21,10 @@ WURZEL = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parents[1]))
 NAME = "SpediLotse"
 
 
+VERSION = (WURZEL / "VERSION").read_text().strip()
+UPDATE = os.environ.get("KOMPASS_UPDATE") or "https://github.com/DJBloody86/SpediLotse/releases/latest/download"   # Umgebung nur für Tests
+
+
 class Fehler(Exception):
     pass
 
@@ -327,6 +331,68 @@ def kalender(liste):
     return "\r\n".join(map(falten, aus)) + "\r\n"
 
 
+# ---------- Updates ----------
+def neuer(a, b):
+    zahlen = lambda v: tuple(int(x) for x in v.split(".")) + (0,) * (4 - len(v.split(".")))
+    return zahlen(a) > zahlen(b)
+
+
+def hole(name, ziel=None):
+    """Lädt eine Datei der Download-Seite, in den Speicher oder nach ziel. Liefert Inhalt oder Prüfsumme."""
+    import hashlib
+    import ssl
+    import urllib.request
+    import certifi
+    ctx = ssl.create_default_context()           # Zertifikate von Windows (z. B. Schulnetz) und die mitgelieferten
+    ctx.load_verify_locations(certifi.where())
+    try:
+        with urllib.request.urlopen(urllib.request.Request(f"{UPDATE}/{name}", headers={"User-Agent": "SpediLotse", "Cache-Control": "no-cache"}), timeout=60, context=ctx) as r:
+            if ziel is None:
+                return r.read(1_000_000)
+            h = hashlib.sha256()
+            with open(ziel, "wb") as f:
+                while teil := r.read(256 * 1024):
+                    f.write(teil)
+                    h.update(teil)
+            return h.hexdigest()
+    except PermissionError:
+        raise Fehler("In diesem Ordner darf SpediLotse nichts speichern. Leg SpediLotse.exe zum Beispiel auf den Desktop und starte es dort.")
+    except OSError:                              # auch URLError und Zeitüberschreitung
+        raise Fehler("Keine Verbindung zur Download-Seite. Bitte später noch einmal versuchen.")
+
+
+def update_suchen():
+    try:
+        j = json.loads(hole("version.json"))
+        if not re.fullmatch(r"\d+(\.\d+){1,3}", j["version"]):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise Fehler("Die Angaben zur neuen Version sind nicht lesbar.")
+    return j if neuer(j["version"], VERSION) else None
+
+
+def update_einspielen():
+    """Neue EXE laden und prüfen. Ein kleines Skript tauscht sie nach dem Beenden aus und startet neu."""
+    import subprocess
+    import tempfile
+    if not (WIN and getattr(sys, "frozen", False)):
+        raise Fehler("Das geht nur im fertigen Programm.")
+    j = update_suchen()
+    if not j:
+        raise Fehler("Du hast schon die neueste Version.")
+    exe = Path(sys.executable)
+    neu = exe.with_name(exe.stem + ".neu.exe")
+    if hole("SpediLotse.exe", neu) != j.get("windows"):
+        neu.unlink(missing_ok=True)
+        raise Fehler("Das Update ist nicht vollständig angekommen. Bitte noch einmal versuchen.")
+    bat = Path(tempfile.mkdtemp(prefix="spedilotse-")) / "update.cmd"
+    # Pfade über die Umgebung, damit Umlaute im Benutzernamen kein Problem sind
+    bat.write_text("@echo off\r\nset n=0\r\n:warte\r\nset /a n+=1\r\nif %n% gtr 90 goto ende\r\nping -n 2 127.0.0.1 >nul\r\n"
+                   'move /y "%SL_NEU%" "%SL_EXE%" >nul 2>&1 || goto warte\r\n:ende\r\nset SL_NEU=\r\nstart "" "%SL_EXE%"\r\ndel "%~f0"\r\n', encoding="ascii", newline="")
+    subprocess.Popen(["cmd", "/c", str(bat)], creationflags=0x08000000, close_fds=True, cwd=str(bat.parent),
+                     env={**os.environ, "SL_NEU": str(neu), "SL_EXE": str(exe), "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+
+
 # ---------- Verbindung zur Oberfläche ----------
 def oeffnen(p):
     if WIN:
@@ -391,6 +457,18 @@ class Bruecke:
                 schreiben(a, art, b if a == "brief" else b["daten"], p)
             except PermissionError:
                 raise Fehler("Die Datei ist noch in einem anderen Programm geöffnet. Bitte dort schließen.")
+            return True
+        if a == "info":
+            return {"version": VERSION}
+        if a == "datenOrdner":
+            DATEN.mkdir(parents=True, exist_ok=True)
+            oeffnen(DATEN)
+            return True
+        if a == "updatePruefen":
+            return update_suchen()
+        if a == "updateLaden":
+            update_einspielen()
+            threading.Timer(0.5, self._fenster.destroy).start()
             return True
         if a == "erinnern":
             liste = [x for x in b.get("liste", []) if x.get("tage")]
@@ -509,6 +587,7 @@ def selbsttest():
     (neu / "daten.json").write_text('{"a":9}')
     uebernehmen(alt, neu)
     assert (neu / "daten.json").read_text() == '{"a":9}'
+    assert neuer("1.10", "1.9") and neuer("2.0", "1.9.9") and not neuer("1.7", "1.7") and not neuer("1.7", "1.7.0") and re.fullmatch(r"\d+(\.\d+)+", VERSION)
     k = kalender([{"titel": "Bewerbung, Müller; GmbH " + "ü" * 60, "text": "Frist", "tage": ["2027-01-07", "2027-01-10"]}])
     assert "DTSTART;VALUE=DATE:20270110" in k and all(len(z.encode()) <= 75 for z in k.split("\r\n"))
     return f"{r1}\n{r2}"
@@ -540,6 +619,29 @@ def dialog_bestaetigen(datei=None):
     raise AssertionError("Das Dateifenster ging nicht auf.")
 
 
+def updatetest(ziel):
+    """Findet im echten Fenster das Update aus KOMPASS_UPDATE und spielt es ein. Den Tausch prüft windows.yml."""
+    def lauf(b):
+        def pruefe():
+            js = b._fenster.evaluate_js
+            for _ in range(60):
+                if js("!!document.getElementById('ujetzt')"):
+                    break
+                time.sleep(0.5)
+            text = js("document.getElementById('upd').innerText")
+            assert "ist da" in text, text
+            js("window.MELDUNG='';const alt=toast;nativ('updateLaden').then(()=>{MELDUNG='ok'}).catch(e=>{MELDUNG=e.message});1")
+            for _ in range(120):
+                if m := js("window.MELDUNG"):
+                    assert m == "ok", m
+                    return text
+                time.sleep(0.25)
+            raise AssertionError("Update kam nicht an.")
+        if melde(ziel, pruefe):
+            b._fenster.destroy()
+    fenster(lauf)
+
+
 def fenstertest(ziel):
     """Öffnet das echte Fenster, geht alle Seiten durch, speichert und macht Bilder."""
     code = [1]
@@ -553,12 +655,12 @@ def fenstertest(ziel):
                 time.sleep(0.5)
             js("window.FEHLER=[];window.onerror=(m)=>{FEHLER.push(String(m))};window.onunhandledrejection=(e)=>{FEHLER.push(String(e.reason))};1")
             seiten = json.loads(js("JSON.stringify(Object.keys(SEITEN))"))
-            assert len(seiten) == 12, seiten
+            assert len(seiten) == 13, seiten
             for s in seiten:
                 js(f"geh('{s}');1")
                 time.sleep(0.4)
                 assert js("document.querySelector('main h1').textContent.length") > 2, s
-                if WIN and s in ("start", "pruefung", "ladung", "englisch", "excel"):
+                if WIN and s in ("start", "pruefung", "ladung", "englisch", "excel", "einst"):
                     from PIL import ImageGrab
                     time.sleep(0.6)
                     ImageGrab.grab().save(Path(ziel).with_name(f"bild-{s}.png"))
@@ -604,6 +706,8 @@ def fenstertest(ziel):
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--selbsttest":
         sys.exit(melde(sys.argv[2], selbsttest))
+    if len(sys.argv) == 3 and sys.argv[1] == "--updatetest":
+        sys.exit(updatetest(sys.argv[2]))
     if len(sys.argv) == 3 and sys.argv[1] == "--fenstertest":
         sys.exit(fenstertest(sys.argv[2]))
     fenster()

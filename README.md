@@ -2,7 +2,7 @@
 
 *Hieß bis Version 1.4 „Kompass“. Deine Eingaben werden beim ersten Start automatisch übernommen, die alte App kannst du danach löschen.*
 
-Ein Programm für Mac und Windows für die Umschulung in Spedition und Logistik. Alles läuft auf deinem eigenen Computer: ohne Internet, ohne Konto, ohne Werbung.
+Ein Programm für Mac und Windows für die Umschulung in Spedition und Logistik. Alles läuft auf deinem eigenen Computer: ohne Konto, ohne Werbung. Zum Lernen brauchst du kein Internet.
 
 ## Was drin ist
 
@@ -40,7 +40,7 @@ Du brauchst einen Mac mit macOS 14 oder neuer (Apple-Chip oder Intel).
 - Eingaben: auf dem Mac `~/Library/Application Support/SpediLotse`, auf Windows `%APPDATA%\SpediLotse`
 - Abgelegte Dokumente: `Dokumente/SpediLotse-Ablage`
 
-Nichts davon steht in diesem Projekt oder wird verschickt.
+Nichts davon steht in diesem Projekt oder wird verschickt. Beim Start fragt SpediLotse nur auf dieser Seite nach, ob es eine neue Version gibt. Das kannst du unter **Einstellungen** ausschalten.
 
 ## Selbst bauen
 

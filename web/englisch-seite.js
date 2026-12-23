@@ -10,7 +10,7 @@ const E = (() => {
   const stimme = () => { const v = speechSynthesis.getVoices().filter((x) => x.localService); return ["Daniel", "Kate", "Serena", "Samantha"].map((n) => v.find((x) => x.name.startsWith(n) && x.lang.startsWith("en"))).find(Boolean) || v.find((x) => x.lang === "en-GB") || v.find((x) => x.lang.startsWith("en")); };
   function sprich(en) {
     if (!("speechSynthesis" in window)) return toast("Vorlesen geht hier nicht.");
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(klang(en)), v = stimme(); u.lang = "en-GB"; u.rate = 0.9; if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u);
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(klang(en)), v = stimme(); u.lang = "en-GB"; u.rate = EI.tempo(); if (v) { u.voice = v; u.lang = v.lang; } speechSynthesis.speak(u);
   }
   if ("speechSynthesis" in window) speechSynthesis.getVoices();   // Stimmen vorab laden
   const ton = (en, t = "Anhören") => `<button class="b" data-ton="${esc(en)}">🔊 ${t}</button>`;

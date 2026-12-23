@@ -20,10 +20,10 @@ jobs:
       - name: Bauen
         shell: bash
         run: |
-          pip install -q pywebview==6.2.1 pypdf==7.4.2 python-docx==1.2.0 fpdf2==2.9.0 pillow pyinstaller
+          pip install -q pywebview==6.2.1 pypdf==7.4.2 python-docx==1.2.0 fpdf2==2.9.0 pillow certifi pyinstaller
           cp -r web web-windows && cp windows/programm.js web-windows/programm.js && mkdir -p paket && mv web-windows paket/web
           pyinstaller --noconfirm --clean --onefile --windowed --name SpediLotse --icon windows/spedilotse.ico \
-            --add-data "paket/web;web" --collect-all webview --collect-data docx windows/spedilotse_windows.py
+            --add-data "paket/web;web" --add-data "VERSION;." --collect-all webview --collect-data docx windows/spedilotse_windows.py
           mkdir -p test
       - name: Fertiges Programm testen
         shell: pwsh
@@ -37,6 +37,31 @@ jobs:
             if (-not (Test-Path "test\$t.txt") -or (Get-Content "test\$t.txt" -First 1) -ne "ok") { $ok = $false }
           }
           if (-not $ok) { exit 1 }
+      - name: Update mit einem Klick testen
+        shell: pwsh
+        run: |
+          # „Neue Version 99.0“ in einem Ordner bereitstellen; der Pfad des Programms hat Leerzeichen und Umlaut
+          New-Item -ItemType Directory -Force test\quelle, "test\Übung Müller" | Out-Null
+          $exe = "$PWD\test\Übung Müller\SpediLotse (1).exe"
+          Copy-Item dist\SpediLotse.exe $exe
+          $b = [IO.File]::ReadAllBytes("$PWD\dist\SpediLotse.exe") + [byte[]](0,0,0,0)
+          [IO.File]::WriteAllBytes("$PWD\test\quelle\SpediLotse.exe", $b)
+          $soll = (Get-FileHash test\quelle\SpediLotse.exe).Hash.ToLower()
+          @{version="99.0"; notizen="Test"; windows=$soll} | ConvertTo-Json | Set-Content -Encoding ascii test\quelle\version.json
+          $server = Start-Process python -ArgumentList "-m","http.server","8123","--bind","127.0.0.1","--directory","test\quelle" -PassThru -WindowStyle Hidden
+          Start-Sleep 2
+          $env:KOMPASS_UPDATE = "http://127.0.0.1:8123"
+          Remove-Item -Recurse -Force $env:KOMPASS_DATEN -ErrorAction SilentlyContinue
+          Start-Process $exe -ArgumentList "--updatetest", "test\updatetest.txt"
+          $gut = $false
+          foreach ($i in 1..60) { Start-Sleep 1; if ((Test-Path test\updatetest.txt) -and (Get-FileHash $exe -ErrorAction SilentlyContinue).Hash -eq $soll) { $gut = $true; break } }
+          Get-Content -Encoding utf8 test\updatetest.txt
+          Start-Sleep 12
+          $neu = Get-Process | Where-Object { $_.Path -eq $exe -and $_.MainWindowTitle -eq "SpediLotse" }
+          Write-Host "Getauscht: $gut, neu gestartet: $($null -ne $neu), Reste: $((Get-ChildItem 'test\Übung Müller').Name -join ', ')"
+          Get-Process | Where-Object { $_.Path -eq $exe } | Stop-Process -Force
+          Stop-Process $server -Force
+          if (-not $gut -or $null -eq $neu -or (Get-Content test\updatetest.txt -First 1) -ne "ok") { exit 1 }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
