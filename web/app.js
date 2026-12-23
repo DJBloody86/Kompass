@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PC = window.WINDOWS === true, bruecke = window.KOMPASS_BRUECKE || window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur im fertigen Programm."));
 const heute = () => R.iso(new Date()), dat = (s) => s ? s.split("-").reverse().join(".") : "–", eur = (c) => R.de(c / 100) + " €", id = () => crypto.randomUUID();
-const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
+const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], konto: {}, ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
 let D = structuredClone(LEER), seite = PROGRAMM === "Haushaltsbuch" ? "buch" : "start", gesperrt = false, tt;
 const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("an"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("an"), 3500); };
 async function sichern() {
@@ -11,7 +11,7 @@ async function sichern() {
 }
 // Zwei Programme aus einer Grundlage: Kompass und das eigenständige Haushaltsbuch
 const NUR_BUCH = PROGRAMM === "Haushaltsbuch";
-const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
+const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", konto: "Kontoauszug", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
 document.title = PROGRAMM;
 function geh(s) { seite = s; zeig(); $("main").scrollTop = 0; }
 function zeig() {
@@ -98,6 +98,7 @@ function fristen() {
 }
 const wann = (d) => { const n = R.tageBis(d, heute()); return n < 0 ? `<span class="bad">seit ${-n} Tag${n === -1 ? "" : "en"} überfällig</span>` : n === 0 ? '<span class="bad">heute</span>' : `<span class="${n < 8 ? "warn" : "mut"}">${n === 1 ? "morgen" : "in " + R.dauer(heute(), d)}</span>`; };
 const ANSICHT = {
+  konto: () => kontoSeite(),
   start() {
     const f = fristen(), t = Object.values(D.trainer).reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]);
     $("main").innerHTML = kopf(NUR_BUCH ? "Fristen und Raten" : "Übersicht", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), bruecke ? `<button class="b" id="erin">${PC ? "Fristen in den Kalender übernehmen" : "Mac-Mitteilungen für Fristen einschalten"}</button>` : "") +

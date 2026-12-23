@@ -81,6 +81,14 @@ func pdfText(_ u: URL) throws -> String {
     }
     return aus.joined(separator: "\n")
 }
+/// Banken liefern UTF-8, UTF-16 oder das alte Windows-Format
+func csvText(_ u: URL) throws -> String {
+    guard let g = try u.resourceValues(forKeys: [.fileSizeKey]).fileSize, g < 20_000_000 else { throw Fehler("Diese Datei ist zu groß.") }
+    let d = try Data(contentsOf: u)
+    if d.starts(with: [0xFF, 0xFE]) || d.starts(with: [0xFE, 0xFF]) { if let s = String(data: d, encoding: .utf16) { return s } }
+    guard !d.prefix(4000).contains(0), let s = String(data: d, encoding: .utf8) ?? String(data: d, encoding: .windowsCP1252) ?? String(data: d, encoding: .isoLatin1) else { throw Fehler("Das ist keine CSV-Datei.") }
+    return s
+}
 func sauber(_ s: String) -> String {
     let x = s.components(separatedBy: CharacterSet(charactersIn: "/\\:\0").union(.controlCharacters)).joined(separator: "-")
     return x.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
@@ -187,6 +195,12 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
                     guard r == .OK, let x = p.url else { return antwort(NSNull(), nil) }
                     self.gewaehlt.insert(x.path); antwort(x.path, nil)
                 }
+            case "csvWaehlen":
+                let p = NSOpenPanel(); p.allowedContentTypes = [.commaSeparatedText, .tabSeparatedText, .plainText]; p.prompt = "Auswählen"; p.message = "Welche Umsatz-Datei deiner Bank soll eingelesen werden?"
+                p.beginSheetModal(for: fenster) { r in
+                    guard r == .OK, let x = p.url else { return antwort(NSNull(), nil) }
+                    do { antwort(["name": x.lastPathComponent, "text": try csvText(x)], nil) } catch { antwort(nil, error.localizedDescription) }
+                }
             case "pdfText":
                 guard gewaehlt.contains(text("pfad")) else { throw Fehler("Bitte die Datei neu auswählen.") }
                 let x = URL(fileURLWithPath: text("pfad"))
@@ -259,6 +273,9 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" 
         let ll: [String: Any] = ["name": "Max Muster", "kontakt": "Testallee 5  |  12345 Musterstadt  |  0123 456789", "schluss": "Musterstadt, 23.12.2026", "teile": [["titel": "Persönliche Daten", "zeilen": [["Geboren", "", "01.02.1990 in Musterstadt"], ["Staatsangehörigkeit", "", "deutsch"]]], ["titel": "Berufserfahrung", "zeilen": [["09/2019 – 05/2024", "Fachkraft für Lagerlogistik in einem sehr großen Unternehmen mit langem Namen", "Muster GmbH, Musterstadt\n– Wareneingang\n– Kommissionierung"], ["seit 06/2024", "Fahrer", ""]]]]]
         for a in ["pdf", "docx"] { try briefSchreiben(lebenslaufText(ll), a, datenOrdner.appendingPathComponent("lebenslauf." + a)) }
         try pruefe(try pdfText(datenOrdner.appendingPathComponent("lebenslauf.pdf")).contains("Kommissionierung"))
+        let c = datenOrdner.appendingPathComponent("test.csv")
+        for k in [String.Encoding.utf8, .windowsCP1252, .utf16] { try "Empfänger;Betrag €".data(using: k)!.write(to: c); try pruefe(try csvText(c) == "Empfänger;Betrag €") }
+        try Data([0x50, 0x4B, 0, 1, 2]).write(to: c); try pruefe((try? csvText(c)) == nil)
         print("Selbsttest ok\n" + (try pdfText(q)))
     } catch { print("Fehler:", error.localizedDescription); exit(1) }
     exit(0)
