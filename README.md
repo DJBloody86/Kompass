@@ -10,6 +10,7 @@ Ein Programm für Mac und Windows für die Umschulung in Spedition und Logistik.
 - **Rechnen**: Lademeter, frachtpflichtiges Gewicht, Lenkzeiten und Touren, mit Aufgaben zum Üben
 - **Lernkarten**, Länder und Häfen
 - **Englisch** für die Spedition: Wörter, Sätze, Gespräche, Grammatik und eigene Wörter
+- **Excel**: Formeln in einer Übungstabelle selbst eintippen, von der Summe bis zum SVERWEIS, dazu Fragen und ein Spickzettel
 - **Bewerbungen**: Anschreiben und Lebenslauf als Word oder PDF, Übungsfragen fürs Vorstellungsgespräch
 - **Dokumente** ablegen und Fristen im Blick behalten
 

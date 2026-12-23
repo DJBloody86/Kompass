@@ -553,12 +553,12 @@ def fenstertest(ziel):
                 time.sleep(0.5)
             js("window.FEHLER=[];window.onerror=(m)=>{FEHLER.push(String(m))};window.onunhandledrejection=(e)=>{FEHLER.push(String(e.reason))};1")
             seiten = json.loads(js("JSON.stringify(Object.keys(SEITEN))"))
-            assert len(seiten) == 11, seiten
+            assert len(seiten) == 12, seiten
             for s in seiten:
                 js(f"geh('{s}');1")
                 time.sleep(0.4)
                 assert js("document.querySelector('main h1').textContent.length") > 2, s
-                if WIN and s in ("start", "pruefung", "ladung", "englisch"):
+                if WIN and s in ("start", "pruefung", "ladung", "englisch", "excel"):
                     from PIL import ImageGrab
                     time.sleep(0.6)
                     ImageGrab.grab().save(Path(ziel).with_name(f"bild-{s}.png"))

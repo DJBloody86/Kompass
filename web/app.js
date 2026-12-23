@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const PC = window.WINDOWS === true, bruecke = window.KOMPASS_BRUECKE || window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur im fertigen Programm."));
 const heute = () => R.iso(new Date()), dat = (s) => s ? s.split("-").reverse().join(".") : "–", eur = (c) => R.de(c / 100) + " €", id = () => crypto.randomUUID();
-const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], konto: {}, ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
+const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, excel: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], konto: {}, ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
 let D = structuredClone(LEER), seite = PROGRAMM === "Haushaltsbuch" ? "buch" : "start", gesperrt = false, tt;
 const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("an"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("an"), 3500); };
 async function sichern() {
@@ -11,7 +11,7 @@ async function sichern() {
 }
 // Zwei Programme aus einer Grundlage: SpediLotse und das eigenständige Haushaltsbuch
 const NUR_BUCH = PROGRAMM === "Haushaltsbuch";
-const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", konto: "Kontoauszug", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
+const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", konto: "Kontoauszug", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", excel: "Excel", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
 document.title = PROGRAMM;
 function geh(s) { seite = s; zeig(); $("main").scrollTop = 0; }
 function zeig() {
@@ -106,7 +106,8 @@ const ANSICHT = {
       <div class="grid"><section class="card"><h2>Karteikarten</h2><p class="gross">${faellige().length}</p><p class="mut">heute dran</p><button class="b" data-g="karten">Lernen</button></section>
       <section class="card"><h2>Speditions-Trainer</h2><p class="gross">${t[1] ? Math.round(t[0] / t[1] * 100) + " %" : "–"}</p><p class="mut">${t[1] ? `${t[0]} von ${t[1]} Aufgaben richtig` : "noch keine Aufgabe gerechnet"}</p><button class="b" data-g="trainer">Üben</button></section>
       <section class="card"><h2>Englisch</h2><p class="gross">${E.gelernt()} / ${E.alle().length}</p><p class="mut">Wörter und Sätze sitzen</p><button class="b" data-g="englisch">Englisch üben</button></section>
-      <section class="card"><h2>Prüfungstrainer</h2><p class="gross">${D.pruefungen[0] ? "Note " + R.note(D.pruefungen[0].ok / D.pruefungen[0].n * 100) : "–"}</p><p class="mut">${D.pruefungen[0] ? "letzte Probeprüfung am " + dat(D.pruefungen[0].d) : "noch keine Probeprüfung"}</p><button class="b" data-g="pruefung">Zur Prüfung</button></section></div>`);
+      <section class="card"><h2>Prüfungstrainer</h2><p class="gross">${D.pruefungen[0] ? "Note " + R.note(D.pruefungen[0].ok / D.pruefungen[0].n * 100) : "–"}</p><p class="mut">${D.pruefungen[0] ? "letzte Probeprüfung am " + dat(D.pruefungen[0].d) : "noch keine Probeprüfung"}</p><button class="b" data-g="pruefung">Zur Prüfung</button></section>
+      <section class="card"><h2>Excel</h2><p class="gross">${XL.stand().join(" / ")}</p><p class="mut">Aufgaben gelöst</p><button class="b" data-g="excel">Excel üben</button></section></div>`);
     an("tr.k", geh); $("main").querySelectorAll("[data-g]").forEach((b) => b.onclick = () => geh(b.dataset.g)); serienWahl();
     if ($("erin")) $("erin").onclick = async () => { try { toast(await erinnern()); } catch (e) { toast(e.message || String(e)); } };
   },
@@ -132,6 +133,7 @@ const ANSICHT = {
     $("neu").onclick = () => bearb(-1); an("tr.k", (i) => bearb(+i));
   },
   englisch() { E.zeig(); },
+  excel() { XL.zeig(); },
   pruefung() { PT.zeig(); },
   geo() { GE.zeig(); },
   interview() { IV.zeig(); },
