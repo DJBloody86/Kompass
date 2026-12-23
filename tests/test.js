@@ -51,4 +51,14 @@ gleich("Englisch vergleichen", [["lorry / truck", "Truck"], ["lorry / truck", "t
   for (const t of Object.values(ENGLISCH)) for (const w of t.w) for (const i of [0, 1]) { const a = R.enAuswahl(w, t.w, alle, i, rnd); if (a.length !== 4 || new Set(a).size !== 4 || !a.includes(w[i])) { fehler.push("Auswahl " + w[0]); } else ok++; }
   const st = { [en[0]]: { fach: 1, faellig: "2026-12-20" }, [en[1]]: { fach: 3, faellig: "2027-05-01" } }, ru = R.enRunde(ENGLISCH.bewerbung.w, st, "2026-12-23", 10, rnd).map((w) => w[0]);
   gleich("Runde", [ru.length, ru[0], ru.includes(en[1])], [10, en[0], false]); }
+{ const alle = Object.values(PRUEFUNG).flatMap((t) => t.f), schlecht = (l, n) => l.filter((f) => f.length !== n || f.some((x) => !x || x !== x.trim()) || new Set(f.slice(1, n - 1)).size !== n - 2).map((f) => f[0]);
+  gleich("Prüfungsfragen", [schlecht(alle, 6), new Set(alle.map((f) => f[0])).size === alle.length, alle.length >= 70], [[], true, true]);
+  const gr = Object.values(GRAMMATIK).flatMap((t) => t.f); gleich("Grammatik", [schlecht(gr, 5), new Set(gr.map((f) => f[0])).size === gr.length, gr.filter((f) => f[0].split("___").length - 1 !== f[1].split(" … ").length)], [[], true, []]);
+  gleich("Gespräche", Object.values(GESPRAECHE).flatMap((g) => g.s).filter((s) => s.a.length !== 3 || new Set(s.a).size !== 3 || !s.en || !s.de || !s.w), []);
+  gleich("Geo", Object.values(GEO).flatMap((t) => [new Set(t.w.map((w) => w[0])).size === t.w.length, !t.rueck || new Set(t.w.map((w) => w[1])).size === t.w.length]).every(Boolean), true); }
+gleich("Note", [100, 92, 91.9, 81, 67, 50, 49.9, 29].map(R.note), [1, 1, 2, 2, 3, 4, 5, 6]);
+gleich("Serie", [{}, { "2026-12-22": { ok: true }, "2026-12-21": { ok: true } }, { "2026-12-23": { ok: true }, "2026-12-22": { ok: true }, "2026-12-20": { ok: true } }, { "2026-12-21": { ok: true } }].map((t) => R.serie(t, "2026-12-23")), [0, 2, 2, 0]);
+gleich("Monat/Jahr", ["9/2019", "09.2019", "2019-09", "2019", "13/2019", "abc", ""].map(R.monatJahr), ["09/2019", "09/2019", "09/2019", "2019", null, null, null]);
+{ const l = R.lebenslauf({ name: "Max Muster", strasse: "Testallee 5", ort: "12345 Musterstadt" }, { geb: "1990-02-01", sprachen: "Deutsch\nEnglisch" }, [{ art: "Berufserfahrung", was: "Alt", von: "2001", bis: "2005" }, { art: "Berufserfahrung", was: "Neu", wo: "X GmbH", von: "06/2010", bis: "", details: "- Lager\nBüro" }, { art: "Schule", was: "Abschluss", von: "1996", bis: "2001" }], "2026-12-23");
+  gleich("Lebenslauf", [l.teile.map((t) => t.titel), l.teile[1].zeilen, l.schluss], [["Persönliche Daten", "Berufserfahrung", "Schule", "Kenntnisse"], [["seit 06/2010", "Neu", "X GmbH\n– Lager\n– Büro"], ["2001 – 2005", "Alt", ""]], "Musterstadt, 23.12.2026"]); }
 (typeof print === "function" ? print : console.log)(`${ok} ok, ${fehler.length} Fehler\n` + fehler.join("\n"));

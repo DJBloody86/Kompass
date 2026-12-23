@@ -35,7 +35,7 @@ var R = (function () {
   const uhrMin = (s) => { const m = /^\s*(\d{1,2})[:.](\d{2})\s*(Uhr)?\s*$/i.exec(s || ""); return m && +m[1] < 24 && +m[2] < 60 ? +m[1] * 60 + +m[2] : NaN; };
 
   // ---------- Übungsaufgaben ----------
-  const TYPEN = { ldm: "Lademeter", lkw: "Frachtpflichtiges Gewicht (LKW)", luft: "Volumengewicht Luftfracht", see: "Seefracht W/M", maut: "Maut", lenk: "Lenk- und Ruhezeiten" };
+  const TYPEN = { ldm: "Lademeter", lkw: "Frachtpflichtiges Gewicht (LKW)", luft: "Volumengewicht Luftfracht", see: "Seefracht W/M", maut: "Maut", lenk: "Lenk- und Ruhezeiten", kalk: "Angebot kalkulieren", prozent: "Prozentrechnung", dreisatz: "Dreisatz", skonto: "Skonto" };
   function aufgabe(typ, rnd = Math.random) {
     const w = (a) => a[Math.floor(rnd() * a.length)], z = (a, b) => a + Math.floor(rnd() * (b - a + 1));
     if (typ === "ldm") {
@@ -75,6 +75,30 @@ var R = (function () {
       return { typ, zeit: true, einheit: "Uhr", loesung: an % 1440,
         text: `Ein Fahrer startet ausgeruht um ${uhr(ab)} Uhr. Er fährt ${kurz(km)} km mit durchschnittlich ${v} km/h und macht nur die vorgeschriebene Fahrtunterbrechung (am Stück). Wann kommt er an? (hh:mm)`,
         weg: [`Lenkzeit: ${kurz(km)} ÷ ${v} = ${kurz(min / 60)} h (${Math.floor(min / 60)} h ${min % 60} min)`, p ? "Mehr als 4,5 h Lenkzeit: einmal 45 min Pause" : "Höchstens 4,5 h Lenkzeit: keine Pause vorgeschrieben", `Ankunft: ${uhr(an)} Uhr`] };
+    }
+    if (typ === "kalk") {
+      const km = z(12, 90) * 10, satz = z(90, 150) / 100, h = z(4, 14), lohn = z(26, 38), maut = z(5, 25) * 10, gk = w([10, 12, 15, 20]), gw = w([5, 8, 10]);
+      const einzel = rund(km * satz + h * lohn + maut), selbst = rund(einzel * (1 + gk / 100)), preis = rund(selbst * (1 + gw / 100));
+      return { typ, einheit: "€", loesung: preis, tol: 0.03,
+        text: `Für einen Transport über ${km} km rechnest du ${de(satz)} € je km, ${h} Fahrerstunden zu ${lohn} € und ${maut} € Maut. Dazu kommen ${gk} % Gemeinkosten und auf die Selbstkosten ${gw} % Gewinn. Wie hoch ist der Angebotspreis netto?`,
+        weg: [`Einzelkosten: ${km} × ${de(satz)} € + ${h} × ${lohn} € + ${maut} € = ${de(einzel)} €`, `Selbstkosten: ${de(einzel)} € × ${de(1 + gk / 100)} = ${de(selbst)} €`, `Angebotspreis: ${de(selbst)} € × ${de(1 + gw / 100)} = ${de(preis)} €`] };
+    }
+    if (typ === "prozent") {
+      const p = z(2, 40), g = z(4, 90) * 50, art = z(0, 2), wert = rund(g * p / 100);
+      if (art === 0) return { typ, einheit: "€", loesung: wert, tol: 0.011, text: `Ein Kunde bekommt ${p} % Rabatt auf ${kurz(g)} €. Wie viel Euro Rabatt sind das?`, weg: ["Prozentwert = Grundwert × Prozentsatz ÷ 100", `${kurz(g)} × ${p} ÷ 100 = ${de(wert)} €`] };
+      if (art === 1) return { typ, einheit: "%", loesung: p, tol: 0.011, text: `Von ${kurz(g)} € Umsatz sind ${de(wert)} € Dieselkosten. Wie viel Prozent sind das?`, weg: ["Prozentsatz = Prozentwert ÷ Grundwert × 100", `${de(wert)} ÷ ${kurz(g)} × 100 = ${p} %`] };
+      const neu = rund(g * (1 + p / 100));
+      return { typ, einheit: "€", loesung: g, tol: 0.03, text: `Nach einer Erhöhung um ${p} % kostet ein Transport ${de(neu)} €. Wie hoch war der Preis vorher?`, weg: [`Der neue Preis sind ${100 + p} %.`, `${de(neu)} ÷ ${100 + p} × 100 = ${de(g)} €`] };
+    }
+    if (typ === "dreisatz") {
+      if (rnd() < 0.5) { const v = z(22, 34), a = z(1, 5) * 100, b = z(12, 95) * 10, l1 = rund(v * a / 100), l2 = rund(v * b / 100);
+        return { typ, einheit: "Liter", loesung: l2, tol: 0.011, text: `Ein LKW verbraucht auf ${a} km ${kurz(l1)} Liter Diesel. Wie viel verbraucht er auf ${b} km?`, weg: ["Mehr Kilometer, mehr Diesel (gerades Verhältnis)", `1 km: ${kurz(l1)} ÷ ${a} = ${kurz(v / 100, 4)} Liter`, `${b} km: ${kurz(v / 100, 4)} × ${b} = ${de(l2)} Liter`] }; }
+      const m = z(2, 6), n = w([2, 3, 4, 5, 6, 8].filter((x) => x !== m)), h = z(2, 10), l = rund(m * h / n);
+      return { typ, einheit: "Stunden", loesung: l, tol: 0.011, text: `${m} Lagerarbeiter brauchen für das Entladen ${h} Stunden. Wie lange brauchen ${n} Lagerarbeiter bei gleichem Tempo? (Stunden als Dezimalzahl, 2 Stellen)`, weg: ["Mehr Leute, weniger Zeit (umgekehrtes Verhältnis)", `1 Person: ${m} × ${h} = ${m * h} Stunden`, `${n} Personen: ${m * h} ÷ ${n} = ${de(l)} Stunden`] };
+    }
+    if (typ === "skonto") {
+      const b = z(30, 900) * 10, s = w([2, 3]), ab = rund(b * s / 100), za = rund(b - ab);
+      return { typ, einheit: "€", loesung: za, tol: 0.011, text: `Eine Rechnung lautet auf ${de(b)} €. Zahlungsbedingung: 10 Tage ${s} % Skonto, 30 Tage netto. Du zahlst nach ${z(3, 10)} Tagen. Wie viel überweist du?`, weg: [`Skonto: ${de(b)} € × ${s} ÷ 100 = ${de(ab)} €`, `Überweisung: ${de(b)} € − ${de(ab)} € = ${de(za)} €`] };
     }
     throw new Error("Unbekannter Aufgabentyp: " + typ);
   }
@@ -156,6 +180,27 @@ var R = (function () {
     return mische(liste, rnd).sort((a, b) => rang(a) - rang(b)).slice(0, n);
   }
   const enAuswahl = (w, thema, alle, i, rnd = Math.random) => { const da = new Set([w[i]]); for (const x of [...mische(thema, rnd), ...mische(alle, rnd)]) if (da.size < 4) da.add(x[i]); return mische([...da], rnd); };
+  const note = (p) => p >= 92 ? 1 : p >= 81 ? 2 : p >= 67 ? 3 : p >= 50 ? 4 : p >= 30 ? 5 : 6;
+  // Lernserie: Tage in Folge mit erreichtem Ziel; heute darf noch offen sein
+  function serie(tage, h) { let d = tage[h]?.ok ? h : plusTage(h, -1), n = 0; while (tage[d]?.ok) { n++; d = plusTage(d, -1); } return n; }
+
+  // ---------- Lebenslauf ----------
+  const STATIONEN = ["Berufserfahrung", "Umschulung und Ausbildung", "Praktikum", "Weiterbildung", "Schule"];
+  // "9/2019", "09.2019", "2019-09" oder nur "2019"; null = nicht lesbar
+  function monatJahr(s) { s = String(s || "").trim(); let m = /^(\d{1,2})\s*[\/.\-]\s*(\d{4})$/.exec(s), j; if (m) j = [m[2], m[1]]; else if ((m = /^(\d{4})-(\d{1,2})$/.exec(s))) j = [m[1], m[2]]; else if (/^\d{4}$/.test(s)) j = [s]; else return null;
+    return +j[0] < 1940 || +j[0] > 2100 || (j[1] && (+j[1] < 1 || +j[1] > 12)) ? null : j[1] ? j[1].padStart(2, "0") + "/" + j[0] : j[0]; }
+  const mjWert = (s, ende) => { const [a, b] = s.split("/"); return b ? +b * 12 + +a : +a * 12 + (ende ? 12 : 1); };
+  const zeitraum = (s) => !s.bis ? "seit " + s.von : s.bis === s.von ? s.von : `${s.von} – ${s.bis}`;
+  const stationen = (l) => [...l].sort((a, b) => (b.bis ? mjWert(b.bis, true) : 1e9) - (a.bis ? mjWert(a.bis, true) : 1e9) || mjWert(b.von) - mjWert(a.von));
+  function lebenslauf(p, l, st, h) {
+    const z = (s) => String(s || "").split("\n").map((x) => x.trim()).filter(Boolean), dt = (s) => s.split("-").reverse().join("."), teile = [];
+    const dazu = (titel, zeilen) => { zeilen = zeilen.filter((x) => x[1] || x[2]); if (zeilen.length) teile.push({ titel, zeilen }); };
+    dazu("Persönliche Daten", [["Geboren", "", [l.geb && dt(l.geb), l.gebort && "in " + l.gebort].filter(Boolean).join(" ")], ["Staatsangehörigkeit", "", l.staat || ""], ["Familienstand", "", l.familie || ""]]);
+    for (const art of STATIONEN) dazu(art, stationen(st.filter((s) => s.art === art)).map((s) => [zeitraum(s), s.was, [s.wo, ...z(s.details).map((x) => "– " + x.replace(/^[-–•]\s*/, ""))].filter(Boolean).join("\n")]));
+    dazu("Kenntnisse", [["Sprachen", "", z(l.sprachen).join("\n")], ["Computer", "", z(l.edv).join("\n")], ["Führerschein", "", l.fs || ""]]);
+    dazu("Interessen", [["", "", z(l.hobbys).join(", ")]]);
+    return { name: p.name, kontakt: [p.strasse, p.ort, p.tel, p.mail].filter(Boolean).join("  |  "), teile, schluss: `${(p.ort || "").replace(/^\d{4,5}\s+/, "")}, ${dt(h)}` };
+  }
   const proMonat = (cent, takt) => Math.round(cent / ({ monatlich: 1, vierteljährlich: 3, halbjährlich: 6, jährlich: 12 }[takt] || 1));
 
   // ---------- Dokumente erkennen ----------
@@ -226,5 +271,5 @@ var R = (function () {
   }
 
   return { rateAm, tilgung, raten, dauer, lang, anschreiben, rund, de, kurz, zahl, lademeter, frachtLkw, frachtLuft, frachtSee, pausen, uhr, uhrMin, TYPEN, aufgabe, pruefe, FAHRZEUGE, planen,
-    iso, tag, plusTage, tageBis, kuendigenBis, karteWeiter, enForm, enPruefe, enSatz, enRunde, enAuswahl, mische, proMonat, erkenne, dateiname };
+    iso, tag, plusTage, tageBis, kuendigenBis, karteWeiter, enForm, enPruefe, enSatz, enRunde, enAuswahl, mische, note, serie, STATIONEN, monatJahr, mjWert, zeitraum, stationen, lebenslauf, proMonat, erkenne, dateiname };
 })();

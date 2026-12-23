@@ -2,7 +2,7 @@
 const $ = (id) => document.getElementById(id), esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const bruecke = window.webkit?.messageHandlers?.kompass, nativ = (a, x = {}) => bruecke ? bruecke.postMessage({ a, ...x }) : Promise.reject(new Error("Das geht nur in der Mac-App."));
 const heute = () => R.iso(new Date()), dat = (s) => s ? s.split("-").reverse().join(".") : "–", eur = (c) => R.de(c / 100) + " €", id = () => crypto.randomUUID();
-const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
+const LEER = { v: 1, trainer: {}, karten: {}, englisch: {}, enEigene: [], grammatik: {}, gespraeche: {}, pruefung: {}, pruefungen: [], geo: {}, interview: {}, lebenslauf: {}, stationen: [], serie: { ziel: 10, tage: {} }, eigene: [], profil: null, bewerbungen: [], doks: [], buch: [], vertraege: [], ladung: { f: "sattel", posten: [{ name: "Europalette", l: 120, b: 80, h: 150, kg: 400, anzahl: 20, stapelbar: false }] } };
 let D = structuredClone(LEER), seite = PROGRAMM === "Haushaltsbuch" ? "buch" : "start", gesperrt = false, tt;
 const toast = (t) => { $("toast").textContent = t; $("toast").classList.add("an"); clearTimeout(tt); tt = setTimeout(() => $("toast").classList.remove("an"), 3500); };
 async function sichern() {
@@ -11,7 +11,7 @@ async function sichern() {
 }
 // Zwei Programme aus einer Grundlage: Kompass und das eigenständige Haushaltsbuch
 const NUR_BUCH = PROGRAMM === "Haushaltsbuch";
-const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", start: "Fristen und Raten" } : { start: "Übersicht", trainer: "Speditions-Trainer", ladung: "Laderaum-Planer", karten: "Karteikarten", englisch: "Englisch", bewerbung: "Bewerbungen", doks: "Dokumente" };
+const SEITEN = NUR_BUCH ? { buch: "Monat", ein: "Einnahmen", aus: "Ausgaben", start: "Fristen und Raten" } : { start: "Übersicht", pruefung: "Prüfungstrainer", trainer: "Speditions-Trainer", geo: "Länder und Häfen", karten: "Karteikarten", englisch: "Englisch", ladung: "Laderaum-Planer", bewerbung: "Bewerbungen", lebenslauf: "Lebenslauf", interview: "Vorstellungsgespräch", doks: "Dokumente" };
 document.title = PROGRAMM;
 function geh(s) { seite = s; zeig(); $("main").scrollTop = 0; }
 function zeig() {
@@ -101,11 +101,12 @@ const ANSICHT = {
   start() {
     const f = fristen(), t = Object.values(D.trainer).reduce((a, x) => [a[0] + x.ok, a[1] + x.n], [0, 0]);
     $("main").innerHTML = kopf(NUR_BUCH ? "Fristen und Raten" : "Übersicht", new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" }), bruecke ? '<button class="b" id="erin">Mac-Mitteilungen für Fristen einschalten</button>' : "") +
-      `<section class="card"><h2>Nächste Fristen</h2>${f.length ? `<table>${(NUR_BUCH ? f : f.slice(0, 8)).map((x) => `<tr class="k" data-id="${x.s}"><td>${dat(x.d)}</td><td><b>${esc(x.t)}</b><br><span class="mut">${esc(x.u)}</span></td><td class="r">${wann(x.d)}</td></tr>`).join("")}</table>` : `<p class="leer">${NUR_BUCH ? "Keine Kündigungsfristen. Sie erscheinen hier, sobald du bei einem festen Posten einträgst, bis wann der Vertrag läuft." : "Keine offenen Fristen. Sie erscheinen hier, sobald du Bewerbungen oder Dokumente mit Datum anlegst."}</p>`}</section>` + (NUR_BUCH ? "" : `
+      `<section class="card"><h2>Nächste Fristen</h2>${f.length ? `<table>${(NUR_BUCH ? f : f.slice(0, 8)).map((x) => `<tr class="k" data-id="${x.s}"><td>${dat(x.d)}</td><td><b>${esc(x.t)}</b><br><span class="mut">${esc(x.u)}</span></td><td class="r">${wann(x.d)}</td></tr>`).join("")}</table>` : `<p class="leer">${NUR_BUCH ? "Keine Kündigungsfristen. Sie erscheinen hier, sobald du bei einem festen Posten einträgst, bis wann der Vertrag läuft." : "Keine offenen Fristen. Sie erscheinen hier, sobald du Bewerbungen oder Dokumente mit Datum anlegst."}</p>`}</section>` + (NUR_BUCH ? "" : serienKarte() + `
       <div class="grid"><section class="card"><h2>Karteikarten</h2><p class="gross">${faellige().length}</p><p class="mut">heute dran</p><button class="b" data-g="karten">Lernen</button></section>
       <section class="card"><h2>Speditions-Trainer</h2><p class="gross">${t[1] ? Math.round(t[0] / t[1] * 100) + " %" : "–"}</p><p class="mut">${t[1] ? `${t[0]} von ${t[1]} Aufgaben richtig` : "noch keine Aufgabe gerechnet"}</p><button class="b" data-g="trainer">Üben</button></section>
-      <section class="card"><h2>Englisch</h2><p class="gross">${E.gelernt()} / ${E.alle.length}</p><p class="mut">Wörter und Sätze sitzen</p><button class="b" data-g="englisch">Englisch üben</button></section></div>`);
-    an("tr.k", geh); $("main").querySelectorAll("[data-g]").forEach((b) => b.onclick = () => geh(b.dataset.g));
+      <section class="card"><h2>Englisch</h2><p class="gross">${E.gelernt()} / ${E.alle().length}</p><p class="mut">Wörter und Sätze sitzen</p><button class="b" data-g="englisch">Englisch üben</button></section>
+      <section class="card"><h2>Prüfungstrainer</h2><p class="gross">${D.pruefungen[0] ? "Note " + R.note(D.pruefungen[0].ok / D.pruefungen[0].n * 100) : "–"}</p><p class="mut">${D.pruefungen[0] ? "letzte Probeprüfung am " + dat(D.pruefungen[0].d) : "noch keine Probeprüfung"}</p><button class="b" data-g="pruefung">Zur Prüfung</button></section></div>`);
+    an("tr.k", geh); $("main").querySelectorAll("[data-g]").forEach((b) => b.onclick = () => geh(b.dataset.g)); serienWahl();
     if ($("erin")) $("erin").onclick = async () => { try { toast(await erinnern()); } catch (e) { toast(e.message || String(e)); } };
   },
   trainer() {
@@ -130,6 +131,10 @@ const ANSICHT = {
     $("neu").onclick = () => bearb(-1); an("tr.k", (i) => bearb(+i));
   },
   englisch() { E.zeig(); },
+  pruefung() { PT.zeig(); },
+  geo() { GE.zeig(); },
+  interview() { IV.zeig(); },
+  lebenslauf() { lebenslaufSeite(); },
   karten() {
     const f = faellige(), k = f[0];
     $("main").innerHTML = kopf("Karteikarten", "Incoterms 2020, Fachbegriffe und Englisch. Was du nicht weißt, kommt gleich noch einmal, was sitzt, immer seltener.", '<button class="b" id="neu">Eigene Karte</button>') +
@@ -138,7 +143,7 @@ const ANSICHT = {
     const e = eintrag("eigene", "Karte", [["vorn", "Vorderseite *", "lang"], ["hinten", "Rückseite *", "lang"]], () => ({}), (r) => r.vorn && r.hinten ? "" : "Bitte beide Seiten ausfüllen.");
     $("neu").onclick = () => e(); an("tr.k", e);
     if (k) $("um").onclick = () => { $("rueck").hidden = false; $("kn").innerHTML = '<button class="b" id="nein">Noch nicht gewusst</button><button class="b p" id="ja">Gewusst</button>';
-      const w = async (g) => { D.karten[k[0]] = R.karteWeiter(D.karten[k[0]], g, heute()); if (!g) D.karten[k[0]].zuletzt = Date.now(); await sichern(); zeig(); }; $("nein").onclick = () => w(false); $("ja").onclick = () => w(true); $("ja").focus(); };
+      const w = async (g) => { geuebt(); D.karten[k[0]] = R.karteWeiter(D.karten[k[0]], g, heute()); if (!g) D.karten[k[0]].zuletzt = Date.now(); await sichern(); zeig(); }; $("nein").onclick = () => w(false); $("ja").onclick = () => w(true); $("ja").focus(); };
   },
   bewerbung() {
     const offen = (b) => !["Zusage", "Absage"].includes(b.status), l = [...D.bewerbungen].sort((a, b) => offen(b) - offen(a) || ((a.frist || "9") < (b.frist || "9") ? -1 : 1));
@@ -194,7 +199,7 @@ function aufgabe() {
   const ks = Object.keys(R.TYPEN); TR.a = TR.a || R.aufgabe(TR.typ || ks[Math.floor(Math.random() * ks.length)]); const a = TR.a;
   $("auf").innerHTML = `<span class="tag">${R.TYPEN[a.typ]}</span><p class="frage">${esc(a.text)}</p><form class="zeile" id="af"><input id="ein" style="width:170px" autocomplete="off" aria-label="Deine Antwort"><span>${a.einheit}</span><button class="b p">Prüfen</button><button type="button" class="l" id="los">Lösung zeigen</button></form><div id="erg" role="status"></div>`;
   $("ein").focus();
-  const ende = async (richtig, gezeigt) => { const x = D.trainer[a.typ] = D.trainer[a.typ] || { ok: 0, n: 0 }; x.n++; if (richtig) x.ok++; TR.a = null;
+  const ende = async (richtig, gezeigt) => { const x = D.trainer[a.typ] = D.trainer[a.typ] || { ok: 0, n: 0 }; x.n++; if (richtig) x.ok++; if (!gezeigt) geuebt(); TR.a = null;
     $("erg").innerHTML = `<p class="${richtig ? "ok" : "bad"}"><b>${richtig ? "Richtig." : gezeigt ? "So geht es:" : "Leider nicht. Richtig ist: " + (a.zeit ? R.uhr(a.loesung) : R.kurz(a.loesung)) + " " + a.einheit}</b></p><div class="weg">${a.weg.map((w) => `<p>${esc(w)}</p>`).join("")}</div><button class="b p" id="nx">Nächste Aufgabe</button>`;
     $("af").querySelectorAll("input,button").forEach((e) => e.disabled = true); $("nx").onclick = zeig; $("nx").focus(); await sichern(); };
   $("af").onsubmit = (e) => { e.preventDefault(); const p = R.pruefe(a, $("ein").value); p === null ? $("erg").innerHTML = `<p class="warn">Bitte ${a.zeit ? "eine Uhrzeit wie 14:30" : "eine Zahl wie 12,5"} eingeben.</p>` : ende(p); };

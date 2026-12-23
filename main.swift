@@ -116,6 +116,30 @@ func briefText(_ t: (String) -> String) -> NSAttributedString {
     aus.append(NSAttributedString(string: t("text"), attributes: [.font: f, .paragraphStyle: p, .foregroundColor: NSColor.black]))
     return aus
 }
+/// Lebenslauf: links Zeitraum, rechts Inhalt (Einzug statt Tabelle, damit Word und PDF gleich aussehen)
+func lebenslaufText(_ d: [String: Any]) -> NSAttributedString {
+    let aus = NSMutableAttributedString(), spalte: CGFloat = 128
+    func schrift(_ g: CGFloat, _ fett: Bool = false) -> NSFont { NSFont(name: fett ? "Helvetica-Bold" : "Helvetica", size: g) ?? (fett ? .boldSystemFont(ofSize: g) : .systemFont(ofSize: g)) }
+    func dazu(_ s: String, _ f: NSFont, vor: CGFloat = 0, nach: CGFloat = 0, einzug: Bool = false, haengend: Bool = false, farbe: NSColor = .black) {
+        let p = NSMutableParagraphStyle(); p.lineSpacing = 1.5; p.paragraphSpacingBefore = vor; p.paragraphSpacing = nach
+        p.headIndent = einzug || haengend ? spalte : 0; p.firstLineHeadIndent = einzug ? spalte : 0; p.tabStops = [NSTextTab(textAlignment: .left, location: spalte)]
+        aus.append(NSAttributedString(string: s + "\n", attributes: [.font: f, .paragraphStyle: p, .foregroundColor: farbe]))
+    }
+    let t = { (k: String) in d[k] as? String ?? "" }, blau = NSColor(red: 0.06, green: 0.36, blue: 0.34, alpha: 1)
+    dazu("Lebenslauf", schrift(11), farbe: .darkGray); dazu(t("name"), schrift(20, true), nach: 3); dazu(t("kontakt"), schrift(9.5), nach: 4, farbe: .darkGray)
+    for x in d["teile"] as? [[String: Any]] ?? [] {
+        dazu(x["titel"] as? String ?? "", schrift(12.5, true), vor: 13, nach: 5, farbe: blau)
+        for z in x["zeilen"] as? [[String]] ?? [] where z.count == 3 {
+            var rest = z[2].components(separatedBy: "\n").filter { !$0.isEmpty }
+            let erste = z[1].isEmpty ? (rest.isEmpty ? "" : rest.removeFirst()) : z[1]
+            let von = aus.length; dazu(z[0] + "\t" + erste, schrift(10.5), nach: rest.isEmpty ? 5 : 0, haengend: true)
+            if !z[1].isEmpty { aus.addAttribute(.font, value: schrift(10.5, true), range: NSRange(location: von + (z[0] as NSString).length + 1, length: (erste as NSString).length)) }
+            for (i, r) in rest.enumerated() { dazu(r, schrift(10.5), nach: i == rest.count - 1 ? 7 : 0, einzug: true) }
+        }
+    }
+    dazu(t("schluss"), schrift(10.5), vor: 22)
+    return aus
+}
 func briefSchreiben(_ s: NSAttributedString, _ art: String, _ u: URL) throws {
     let g = NSSize(width: 595.3, height: 841.9), r: CGFloat = 70.9          // A4, 2,5 cm Rand
     if art == "docx" {
@@ -175,8 +199,8 @@ final class App: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithRepl
                 antwort(try ablegen(URL(fileURLWithPath: text("pfad")), name: text("name"), art: text("art"), jahr: text("jahr")), nil)
             case "oeffnen": NSWorkspace.shared.open(try inAblage(text("pfad"))); antwort(true, nil)
             case "kopieren": NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text("text"), forType: .string); antwort(true, nil)
-            case "brief":
-                let art = text("art") == "docx" ? "docx" : "pdf", s = briefText(text), p = NSSavePanel()
+            case "brief", "lebenslauf":
+                let art = text("art") == "docx" ? "docx" : "pdf", s = a == "brief" ? briefText(text) : lebenslaufText(b["daten"] as? [String: Any] ?? [:]), p = NSSavePanel()
                 p.allowedContentTypes = [UTType(filenameExtension: art) ?? .data]; p.nameFieldStringValue = sauber(text("datei")) + "." + art
                 p.beginSheetModal(for: fenster) { r in
                     guard r == .OK, let u = p.url else { return antwort(false, nil) }
@@ -232,6 +256,9 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--selbsttest" 
         try pruefe(r1 != r2 && fm.fileExists(atPath: q.path)); _ = try inAblage(r1); try pruefe((try? inAblage("../../etc/hosts")) == nil)
         let bt = ["von": "Max Muster\nTestallee 5\n12345 Musterstadt\n0123 456789", "an": "Muster Spedition GmbH\nHafenweg 1\n12345 Musterstadt", "datum": "Musterstadt, 22. Dezember 2026", "betreff": "Bewerbung um einen Praktikumsplatz vom 13. März 2028 bis zum 13. Oktober 2028", "text": (try? String(contentsOf: datenOrdner.deletingLastPathComponent().appendingPathComponent("brief.txt"), encoding: .utf8)) ?? "Text"]
         for a in ["pdf", "docx"] { try briefSchreiben(briefText { bt[$0] ?? "" }, a, datenOrdner.appendingPathComponent("brief." + a)) }
+        let ll: [String: Any] = ["name": "Max Muster", "kontakt": "Testallee 5  |  12345 Musterstadt  |  0123 456789", "schluss": "Musterstadt, 23.12.2026", "teile": [["titel": "Persönliche Daten", "zeilen": [["Geboren", "", "01.02.1990 in Musterstadt"], ["Staatsangehörigkeit", "", "deutsch"]]], ["titel": "Berufserfahrung", "zeilen": [["09/2019 – 05/2024", "Fachkraft für Lagerlogistik in einem sehr großen Unternehmen mit langem Namen", "Muster GmbH, Musterstadt\n– Wareneingang\n– Kommissionierung"], ["seit 06/2024", "Fahrer", ""]]]]]
+        for a in ["pdf", "docx"] { try briefSchreiben(lebenslaufText(ll), a, datenOrdner.appendingPathComponent("lebenslauf." + a)) }
+        try pruefe(try pdfText(datenOrdner.appendingPathComponent("lebenslauf.pdf")).contains("Kommissionierung"))
         print("Selbsttest ok\n" + (try pdfText(q)))
     } catch { print("Fehler:", error.localizedDescription); exit(1) }
     exit(0)

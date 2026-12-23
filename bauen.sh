@@ -2,7 +2,7 @@
 # Baut Kompass.app und Haushaltsbuch.app in build/. Aufruf: bash bauen.sh
 set -euo pipefail
 cd "$(dirname "$0")"
-/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc web/rechnen.js web/englisch.js tests/test.js | tee /dev/stderr | grep -q " 0 Fehler"
+/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc web/rechnen.js web/englisch.js web/englisch-mehr.js web/pruefung.js web/geo.js tests/test.js | tee /dev/stderr | grep -q " 0 Fehler"
 mkdir -p build
 swiftc -O -swift-version 5 -target "$(uname -m)-apple-macosx14.0" main.swift -o build/programm
 baue() {   # Name, Kennung, Version
@@ -39,5 +39,5 @@ cat > "$A/Contents/Info.plist" <<P
 P
 codesign --force --sign - "$A"; codesign --verify "$A" && echo "Fertig: $A"
 }
-baue Kompass local.kompass.app 1.3
+baue Kompass local.kompass.app 1.4
 baue Haushaltsbuch local.haushaltsbuch.app 1.5
