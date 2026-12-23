@@ -11,7 +11,7 @@ const EI = (() => {
 
   function banner() {
     const b = $("upd"); b.hidden = !upd || ausgeblendet === upd.version; if (b.hidden) return;
-    b.innerHTML = `<div><b>${laedt ? "Update wird geladen …" : `Version ${esc(upd.version)} ist da`}</b><br><span class="mut">${laedt ? "SpediLotse startet danach von allein neu." : "Mit einem Klick aktualisieren. Deine Eingaben bleiben erhalten."}</span></div><span class="sp"></span>${laedt ? "" : '<button class="b" id="uneu">Was ist neu?</button><button class="b" id="uspaeter">Später</button><button class="b p" id="ujetzt">Jetzt aktualisieren</button>'}`;
+    b.innerHTML = `<div><b>${laedt ? "Update wird geladen …" : `Version ${esc(upd.version)} ist da`}</b><br><span class="mut">${laedt ? "SpediLotse startet danach von allein neu." : "Mit einem Klick aktualisieren. Deine Eingaben bleiben erhalten."}</span></div><span class="sp"></span>${laedt ? "" : '<div class="zeile"><button class="b" id="uneu">Was ist neu?</button><button class="b" id="uspaeter">Später</button><button class="b p" id="ujetzt">Jetzt aktualisieren</button></div>'}`;
     if (laedt) return; $("ujetzt").onclick = holen; $("uspaeter").onclick = () => { ausgeblendet = upd.version; banner(); };
     $("uneu").onclick = () => { const d = $("dlg"); d.innerHTML = `<h2>Neu in Version ${esc(upd.version)}</h2><p style="white-space:pre-line">${esc(nurText(upd.notizen)) || "Verbesserungen und Fehlerbehebungen."}</p><div class="zeile"><span class="sp"></span><button class="b" id="dzu">Später</button><button class="b p" id="djetzt">Jetzt aktualisieren</button></div>`; $("dzu").onclick = () => d.close(); $("djetzt").onclick = () => { d.close(); holen(); }; d.showModal(); };
   }
